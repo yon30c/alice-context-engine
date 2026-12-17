@@ -141,6 +141,57 @@ class ContextBuilderTests(unittest.TestCase):
         self.assertEqual([m.message_id for m in result.messages], ["old", "current"])
         self.assertEqual(result.excluded, ())
         self.assertTrue(result.budget_exceeded)
+
+    def test_checkpoint_fallback_reapplies_complete_turn_pruning(self):
+        messages = (
+            message(1, "anchor", "user", "initial goal"),
+            message(2, "anchor-answer", "assistant", "initial answer"),
+            message(3, "middle-user", "user", "middle question"),
+            message(4, "middle-answer", "assistant", "middle answer"),
+            message(5, "recent-user", "user", "recent question"),
+            message(6, "recent-answer", "assistant", "recent answer"),
+            message(7, "current", "user", "now"),
+        )
+        checkpoint = Checkpoint(
+            checkpoint_id="oversized",
+            covered_range=MessageRange("conversation-1", 1, 2),
+            content="this checkpoint is much too large to fit",
+            format_version=1,
+            created_at=datetime.now(timezone.utc),
+            validated=True,
+        )
+        budget = sum(
+            len(f"{role}: {content}\\n")
+            for role, content in (
+                ("user", "initial goal"),
+                ("assistant", "initial answer"),
+                ("user", "recent question"),
+                ("assistant", "recent answer"),
+                ("user", "now"),
+            )
+        )
+        result = build_context(
+            self.request(messages, "current", budget, checkpoint=checkpoint),
+            self.counter,
+        )
+
+        self.assertIsNone(result.checkpoint)
+        self.assertEqual(
+            [item.message_id for item in result.messages],
+            ["anchor", "anchor-answer", "recent-user", "recent-answer", "current"],
+        )
+        self.assertEqual(
+            {item.message_id for item in result.excluded},
+            {"middle-user", "middle-answer"},
+        )
+        self.assertTrue(
+            all(
+                item.reason == "older_turn_omitted_to_fit_budget"
+                for item in result.excluded
+            )
+        )
+        self.assertFalse(result.budget_exceeded)
+
     def test_rejects_checkpoint_from_another_conversation(self):
         current = message(3, "current", "user", "now")
         checkpoint = Checkpoint(
@@ -303,7 +354,7 @@ class ContextBuilderTests(unittest.TestCase):
             message(6, "recent-answer", "assistant", "recent answer", message_type="assistant_final"),
             message(7, "current", "user", "now"),
         )
-        budget = sum(len(f"{role}: {content}\\n") for role, content in (
+        budget = sum(len(f"{role}: {content}\n") for role, content in (
             ("user", "initial goal"), ("assistant", "initial answer"),
             ("user", "recent question"), ("assistant", "recent answer"), ("user", "now"),
         ))
