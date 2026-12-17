@@ -157,6 +157,6 @@ No implementaremos todas las fases a la vez:
 
 - Fase 0: contratos neutrales y puertos mínimos implementados.
 - Fase 1: completada y verificada en Debian (`greed`): 17 pruebas unitarias superadas, instalación editable correcta y compilación correcta.
-- Fase 2: planificador, validador y coordinador de persistencia atómica con compare-and-set implementados en el core; 30 pruebas anteriores superadas en Debian. Pendientes las 7 pruebas nuevas y la implementación del adaptador transaccional.
+- Fase 2: planificador, validador, coordinador y adaptador PostgreSQL transaccional implementados. El adaptador usa bloqueo de fila y compare-and-set, conserva checkpoints anteriores y actualiza la cabeza dentro de una transacción. Pendiente validar las 42 pruebas en Debian y ejecutar una comprobación contra PostgreSQL real.
 - Fases 3–6: pendientes.
 - Integración con el repositorio principal Alice: aplazada expresamente.
