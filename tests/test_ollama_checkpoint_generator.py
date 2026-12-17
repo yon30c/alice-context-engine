@@ -63,6 +63,26 @@ class OllamaCheckpointGeneratorTests(unittest.IsolatedAsyncioTestCase):
                 await generator.generate(MessageRange("conv-1", 0, 0), source())
         self.assertEqual(raised.exception.category, "invalid_output")
 
+    async def test_rejects_malformed_message_object(self):
+        generator = OllamaCheckpointGenerator(model="test-model", retries=0)
+        for response in ({"message": None}, {"message": "not-an-object"}, {}):
+            with self.subTest(response=response):
+                with patch.object(generator, "_post_chat", return_value=response):
+                    with self.assertRaises(OllamaGenerationError) as raised:
+                        await generator.generate(MessageRange("conv-1", 0, 0), source())
+                self.assertEqual(raised.exception.category, "invalid_output")
+
+    async def test_output_limit_takes_precedence_over_empty_partial_content(self):
+        generator = OllamaCheckpointGenerator(model="test-model", retries=0)
+        with patch.object(
+            generator,
+            "_post_chat",
+            return_value={"message": {"content": ""}, "done_reason": "length"},
+        ):
+            with self.assertRaises(OllamaGenerationError) as raised:
+                await generator.generate(MessageRange("conv-1", 0, 0), source())
+        self.assertEqual(raised.exception.category, "output_limit")
+
     async def test_retries_transient_failure_once(self):
         generator = OllamaCheckpointGenerator(model="test-model", retries=1)
         response = {"message": {"content": "Correcto."}, "done_reason": "stop"}
