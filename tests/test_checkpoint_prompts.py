@@ -33,6 +33,9 @@ class CheckpointPromptTests(unittest.TestCase):
         self.assertIn("treat the corrected value as current", prompt)
         self.assertIn("does not supersede a confirmed value", prompt)
         self.assertIn("Never treat silence as confirmation", prompt)
+        self.assertIn("Exclude greetings, acknowledgements, casual", prompt)
+        self.assertIn("never imply that no events, records, or items exist", prompt)
+        self.assertIn("Do not recommend retries or next actions", prompt)
         self.assertIn("Do not list systems or topics that are absent", prompt)
         self.assertIn("Omit empty sections", prompt)
 
