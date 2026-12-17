@@ -15,7 +15,7 @@ def source():
 class CheckpointContentValidationTests(unittest.TestCase):
     def test_accepts_known_message_references(self):
         result = validate_checkpoint_content(
-            "Idioma: español (m0). Proyecto Faro (m2).",
+            "Idioma: español (source:m0). Proyecto Faro (source:m2).",
             MessageRange("conv-1", 0, 2),
             source(),
         )
@@ -25,12 +25,31 @@ class CheckpointContentValidationTests(unittest.TestCase):
 
     def test_rejects_unknown_message_reference(self):
         result = validate_checkpoint_content(
-            "Proyecto Faro (m99).",
+            "Proyecto Faro (source:m99).",
             MessageRange("conv-1", 0, 2),
             source(),
         )
         self.assertFalse(result.valid)
         self.assertIn("unknown source message reference: m99", result.errors)
+
+
+    def test_rejects_bare_source_ids(self):
+        result = validate_checkpoint_content(
+            "La cita fue corregida. Fuente: m0, m1 y m2.",
+            MessageRange("conv-1", 0, 2),
+            source(),
+        )
+        self.assertFalse(result.valid)
+        self.assertIn("malformed source message reference: m0", result.errors)
+
+    def test_rejects_angle_bracket_source_ids(self):
+        result = validate_checkpoint_content(
+            "Preferencia (source:<m0>).",
+            MessageRange("conv-1", 0, 2),
+            source(),
+        )
+        self.assertFalse(result.valid)
+        self.assertIn("malformed source message reference: m0", result.errors)
 
     def test_rejects_sequence_reference_outside_range(self):
         result = validate_checkpoint_content(
