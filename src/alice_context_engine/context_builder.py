@@ -46,6 +46,7 @@ def _message_units(messages: Sequence[Message]) -> list[_MessageUnit]:
 
     request_owner: dict[str, int] = {}
     call_owner: dict[str, int] = {}
+    previous_unkeyed_tool: int | None = None
     for index, message in enumerate(ordered):
         if message.request_id is not None:
             previous = request_owner.setdefault(message.request_id, index)
@@ -58,25 +59,20 @@ def _message_units(messages: Sequence[Message]) -> list[_MessageUnit]:
             previous = call_owner.setdefault(call_id, index)
             union(index, previous)
 
+        has_identity = message.request_id is not None or bool(call_ids)
+        is_tool_trace = message.role == "tool" or bool(call_ids)
+        if not has_identity and is_tool_trace:
+            if previous_unkeyed_tool is not None:
+                union(index, previous_unkeyed_tool)
+            previous_unkeyed_tool = index
+        else:
+            previous_unkeyed_tool = None
+
     components: dict[int, list[Message]] = {}
     for index, message in enumerate(ordered):
         components.setdefault(find(index), []).append(message)
 
-    # Tool messages without request/call identifiers still form adjacent runs.
     units: list[_MessageUnit] = []
-    unkeyed_run: list[Message] = []
-    for message in ordered:
-        has_identity = message.request_id is not None or message.tool_call_id is not None or bool(message.tool_call_ids)
-        is_tool_trace = message.role == "tool" or message.tool_call_id is not None or bool(message.tool_call_ids)
-        if not has_identity and is_tool_trace:
-            unkeyed_run.append(message)
-        else:
-            if unkeyed_run:
-                units.append(_MessageUnit(tuple(unkeyed_run), True))
-                unkeyed_run = []
-    if unkeyed_run:
-        units.append(_MessageUnit(tuple(unkeyed_run), True))
-
     for group in components.values():
         group_tuple = tuple(sorted(group, key=lambda item: item.sequence))
         tool_only = all(
