@@ -34,7 +34,7 @@ Este roadmap convierte en decisiones de ingeniería los aprendizajes que extraji
 - Seleccionar el mensaje actual completo y los turnos recientes completos.
 - Calcular presupuesto considerando instrucciones y herramientas.
 - Podar resultados antiguos de herramientas cuando sea seguro y necesario.
-- Proteger pares de llamada a herramienta y resultado; nunca dejar trazas partidas.
+- Proteger pares de llamada a herramienta y resultado mediante sus identificadores, incluso si aparecen bajo distintos request_id; nunca dejar trazas partidas.
 - No eliminar mensajes de usuario ni respuestas finales únicamente por antigüedad.
 - No truncar silenciosamente el mensaje actual.
 - Definir un resultado explícito si el mensaje actual excede por sí solo el presupuesto.
