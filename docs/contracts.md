@@ -82,6 +82,7 @@ La planificación recibe únicamente los mensajes originales posteriores al últ
 - El tamaño máximo del lote limita cuántos mensajes se procesan; nunca permite saltar mensajes.
 - No se filtran requests por estado: completados, fallidos, pendientes e incompletos conservan su posición.
 - La validación estructural exige que el checkpoint cubra exactamente el rango solicitado y que los mensajes fuente correspondan a todas las secuencias de ese rango.
+- Antes de guardar, el coordinador valida el checkpoint y comprueba que, si existe uno anterior, el nuevo comience inmediatamente después de su cobertura.
 
 Esta validación estructural no demuestra por sí sola la fidelidad semántica del texto generado. Esa responsabilidad pertenece a la validación de la salida del pipeline de compresión.
 
@@ -90,7 +91,7 @@ Esta validación estructural no demuestra por sí sola la fidelidad semántica d
 El núcleo define interfaces pequeñas, sin implementaciones de infraestructura:
 
 - **TranscriptReader:** leer mensajes originales por conversación y rango.
-- **CheckpointStore:** obtener el último checkpoint validado y persistir uno nuevo de forma atómica.
+- **CheckpointStore:** obtener el último checkpoint validado y persistir uno nuevo de forma atómica mediante compare-and-set del ID del checkpoint anterior. La operación devuelve `false` si otro escritor cambió el predecesor; contenido y cobertura se confirman en una sola transacción.
 - **HistoryRetriever:** buscar fragmentos históricos con referencias a su origen.
 - **CheckpointGenerator:** generar una propuesta de checkpoint para un rango.
 - **TokenCounter:** estimar tokens del texto con un tokenizer compatible cuando esté disponible.
