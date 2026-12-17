@@ -84,7 +84,18 @@ La planificación recibe únicamente los mensajes originales posteriores al últ
 - La validación estructural exige que el checkpoint cubra exactamente el rango solicitado y que los mensajes fuente correspondan a todas las secuencias de ese rango.
 - Antes de guardar, el coordinador valida el checkpoint y comprueba que, si existe uno anterior, el nuevo comience inmediatamente después de su cobertura.
 
-Esta validación estructural no demuestra por sí sola la fidelidad semántica del texto generado. Esa responsabilidad pertenece a la validación de la salida del pipeline de compresión.
+### Validación determinista del contenido
+
+`validate_checkpoint_content()` comprueba:
+
+- contenido no vacío;
+- que el lote fuente corresponda exactamente al rango y conversación;
+- que las referencias explícitas a `message_id` existan en ese lote;
+- que las referencias explícitas `[seq:N]` estén dentro del rango.
+
+Las referencias de mensaje se escriben entre paréntesis, por ejemplo `(m-123)`. Las referencias de secuencia usan `[seq:12]`. Si no hay referencias, la validación devuelve una advertencia, no un error, para no rechazar resúmenes concisos que no las necesiten.
+
+**Límite importante:** esta validación determinista comprueba integridad y procedencia explícita; no entiende el significado del lenguaje natural, no demuestra que cada afirmación esté respaldada y no detecta todas las contradicciones. Un resultado válido aquí no equivale a una aprobación semántica. La revisión asistida por modelo queda como siguiente capa, cuando los casos de evaluación demuestren que aporta valor.
 
 ## 6. Interfaces externas
 
