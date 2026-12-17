@@ -9,5 +9,8 @@ description = "Independent context management core for Alice"
 requires-python = ">=3.11"
 dependencies = []
 
+[project.optional-dependencies]
+postgres = ["asyncpg>=0.29"]
+
 [tool.setuptools.packages.find]
 where = ["src"]
