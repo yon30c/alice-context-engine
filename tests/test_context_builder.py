@@ -217,7 +217,7 @@ class ContextBuilderTests(unittest.TestCase):
             message(3, "current", "user", "now"),
         )
         result = build_context(
-            self.request(messages, "current", len("user: now\\n")),
+            self.request(messages, "current", len("user: now\n")),
             self.counter,
         )
         self.assertEqual([item.message_id for item in result.messages], ["current"])
