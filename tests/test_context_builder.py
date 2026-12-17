@@ -155,7 +155,7 @@ class ContextBuilderTests(unittest.TestCase):
         checkpoint = Checkpoint(
             checkpoint_id="oversized",
             covered_range=MessageRange("conversation-1", 1, 2),
-            content="this checkpoint is much too large to fit",
+            content="oversized checkpoint " * 20,
             format_version=1,
             created_at=datetime.now(timezone.utc),
             validated=True,
