@@ -26,6 +26,28 @@ class CheckpointContentValidation:
         return not self.errors
 
 
+def normalize_source_references(
+    content: str,
+    source_messages: Sequence[Message],
+) -> str:
+    """Normalize only parenthesized IDs that exactly match supplied messages.
+
+    Repairs an unambiguous formatting omission such as (m12) without guessing
+    from sequence numbers or changing unknown IDs and ordinary text. Validation
+    remains responsible for rejecting every other malformed form.
+    """
+    source_ids = {message.message_id for message in source_messages}
+    if not source_ids or not isinstance(content, str):
+        return content
+
+    def replace_reference(match: re.Match[str]) -> str:
+        message_id = match.group(1)
+        if message_id in source_ids:
+            return f"(source:{message_id})"
+        return match.group(0)
+
+    return re.sub(r"\\(([^()\\s]+)\\)", replace_reference, content)
+
 def validate_checkpoint_content(
     content: str,
     expected_range: MessageRange,
