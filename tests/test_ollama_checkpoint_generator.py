@@ -36,6 +36,45 @@ class OllamaCheckpointGeneratorTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(payload["stream"])
         self.assertEqual(payload["options"]["num_predict"], 2048)
 
+    async def test_renders_multiple_claims_and_sources_from_structured_output(self):
+        generator = OllamaCheckpointGenerator(model="test-model", retries=0)
+        response = {
+            "message": {
+                "content": '{"claims":['
+                '{"text":"Primera afirmación","sources":["m-0"]},'
+                '{"text":"Segunda afirmación","sources":["m-0"]}'
+                ']}'
+            },
+            "done_reason": "stop",
+        }
+        with patch.object(generator, "_post_chat", return_value=response):
+            result = await generator.generate(MessageRange("conv-1", 0, 0), source())
+        self.assertEqual(
+            result,
+            "Primera afirmación (source:m-0)\\nSegunda afirmación (source:m-0)",
+        )
+
+    async def test_rejects_unknown_structured_source_id(self):
+        generator = OllamaCheckpointGenerator(model="test-model", retries=0)
+        response = {
+            "message": {
+                "content": '{"claims":[{"text":"Afirmación","sources":["m-99"]}]}'
+            },
+            "done_reason": "stop",
+        }
+        with patch.object(generator, "_post_chat", return_value=response):
+            with self.assertRaises(OllamaGenerationError) as raised:
+                await generator.generate(MessageRange("conv-1", 0, 0), source())
+        self.assertEqual(raised.exception.category, "invalid_output")
+
+    async def test_rejects_non_json_structured_output(self):
+        generator = OllamaCheckpointGenerator(model="test-model", retries=0)
+        response = {"message": {"content": "Texto libre"}, "done_reason": "stop"}
+        with patch.object(generator, "_post_chat", return_value=response):
+            with self.assertRaises(OllamaGenerationError) as raised:
+                await generator.generate(MessageRange("conv-1", 0, 0), source())
+        self.assertEqual(raised.exception.category, "invalid_output")
+
     async def test_rejects_prompt_over_limit_without_network(self):
         generator = OllamaCheckpointGenerator(model="test-model", max_prompt_chars=10)
         with patch.object(generator, "_post_chat") as call:
