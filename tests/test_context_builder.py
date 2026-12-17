@@ -245,15 +245,12 @@ class ContextBuilderTests(unittest.TestCase):
     def test_tool_call_and_result_stay_together_across_request_ids(self):
         messages = (
             message(1, "call", "assistant", "call", "request-a", tool_call_ids=("shared-call",)),
-        budget = len("user: interleaved request\n") + len("user: now\n")
+            message(2, "other", "user", "interleaved request", "request-b"),
             message(3, "result", "tool", "result", "request-c", tool_call_id="shared-call"),
             message(4, "current", "user", "now", "request-d"),
         )
-        budget = len("user: interleaved request\\n") + len("user: now\\n")
-        result = build_context(
-            self.request(messages, "current", budget),
-            self.counter,
-        )
+        budget = len("user: interleaved request\n") + len("user: now\n")
+        result = build_context(self.request(messages, "current", budget), self.counter)
         kept = {item.message_id for item in result.messages}
         excluded = {item.message_id for item in result.excluded}
         self.assertNotIn("call", kept)
@@ -262,7 +259,6 @@ class ContextBuilderTests(unittest.TestCase):
         self.assertIn("result", excluded)
         self.assertIn("other", kept)
         self.assertIn("current", kept)
-
     def test_unkeyed_tool_call_and_result_are_pruned_as_one_unit(self):
         messages = (
             message(1, "call", "assistant", "call", tool_call_ids=("c1",)),
@@ -283,23 +279,22 @@ class ContextBuilderTests(unittest.TestCase):
     def test_omits_old_complete_turns_but_keeps_anchor_and_recent_turn(self):
         messages = (
             message(1, "anchor", "user", "initial goal", "r1"),
-            message(2, "old-answer", "assistant", "old response", "r1", message_type="assistant_final"),
+            message(2, "anchor-answer", "assistant", "initial response", "r1", message_type="assistant_final"),
             message(3, "middle-user", "user", "middle question", "r2"),
             message(4, "middle-answer", "assistant", "middle response", "r2", message_type="assistant_final"),
             message(5, "recent-user", "user", "recent question", "r3"),
             message(6, "recent-answer", "assistant", "recent response", "r3", message_type="assistant_final"),
             message(7, "current", "user", "now", "r4"),
         )
-        budget = sum(len(f"{role}: {content}\\n") for role, content in (
-            ("user", "initial goal"), ("user", "recent question"),
-            ("assistant", "recent response"), ("user", "now"),
+        budget = sum(len(f"{role}: {content}\n") for role, content in (
+            ("user", "initial goal"), ("assistant", "initial response"),
+            ("user", "recent question"), ("assistant", "recent response"), ("user", "now"),
         ))
         result = build_context(self.request(messages, "current", budget), self.counter)
-        self.assertEqual([m.message_id for m in result.messages], ["anchor", "recent-user", "recent-answer", "current"])
-        self.assertEqual({m.message_id for m in result.excluded}, {"old-answer", "middle-user", "middle-answer"})
+        self.assertEqual([m.message_id for m in result.messages], ["anchor", "anchor-answer", "recent-user", "recent-answer", "current"])
+        self.assertEqual({m.message_id for m in result.excluded}, {"middle-user", "middle-answer"})
         self.assertTrue(all(m.reason == "older_turn_omitted_to_fit_budget" for m in result.excluded))
         self.assertFalse(result.budget_exceeded)
-
 
 if __name__ == "__main__":
     unittest.main()
