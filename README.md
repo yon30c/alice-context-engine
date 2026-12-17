@@ -65,6 +65,17 @@ Construir un componente pequeño, fiable y comprobable de forma independiente qu
 
 No se avanza de fase para ocultar problemas de una anterior.
 
+## Desarrollo local
+
+Instalar el paquete en modo editable y ejecutar las pruebas del núcleo:
+
+```bash
+python -m pip install -e .
+python -m unittest discover -s tests -v
+```
+
+El constructor recibe un `TokenCounter` por inyección. Las pruebas usan un contador simple y reproducible; la integración deberá aportar un tokenizer compatible con el modelo real.
+
 ## Criterios de aceptación
 
 El motor estará listo para integrarse cuando pueda demostrar que:
@@ -81,4 +92,4 @@ El motor estará listo para integrarse cuando pueda demostrar que:
 
 ## Estado
 
-Fase 0: contratos y puertos mínimos implementados. Fase 1: primer constructor determinista de contexto y pruebas unitarias añadidos. Aún sin conexión a servicios externos ni integración con Alice.
+Fase 0: contratos y puertos mínimos implementados. Fase 1: primer constructor determinista de contexto y pruebas unitarias añadidos. Aún falta ejecutar la suite y ampliar la validación. No hay conexión a servicios externos ni integración con Alice.
