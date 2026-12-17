@@ -46,6 +46,8 @@ class CheckpointPromptTests(unittest.TestCase):
         self.assertIn("Message IDs belong exclusively in the sources arrays", prompt)
         self.assertIn("never preserve the small talk as a separate claim", prompt)
         self.assertIn("Prefer a small number of consolidated claims", prompt)
+        self.assertIn("Represent each underlying fact or decision state once", prompt)
+        self.assertIn("never preserve the assistant\'s contradicted statement as a factual claim", prompt)
         self.assertIn("Omit empty sections", prompt)
 
     def test_prompt_orders_messages_by_sequence(self):
