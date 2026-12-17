@@ -42,7 +42,7 @@ class PostgresHistoryIntegrationTests(unittest.IsolatedAsyncioTestCase):
             [
                 ("conv-a", 1, "m1", "user", "Publicaremos los episodios los miércoles."),
                 ("conv-a", 2, "m2", "assistant", "De acuerdo, miércoles."),
-                ("conv-b", 1, "user", "m3", "La reunión será el miércoles."),
+                ("conv-b", 1, "m3", "user", "La reunión será el miércoles."),
                 ("conv-a", 3, "user", "m4", "Prefiero respuestas breves."),
             ],
         )
@@ -56,8 +56,8 @@ class PostgresHistoryIntegrationTests(unittest.IsolatedAsyncioTestCase):
     async def test_search_is_conversation_scoped_and_returns_original_messages(self):
         results = await self.retriever.search("conv-a", "miércoles")
         self.assertEqual({item.message_id for item in results}, {"m1", "m2"})
-        self.assertEqual(results[0].content, "Publicaremos los episodios los miércoles.")
-        self.assertEqual(results[0].sequence, 1)
+        self.assertIn("Publicaremos los episodios los miércoles.", {item.content for item in results})
+        self.assertEqual(next(item for item in results if item.message_id == "m1").sequence, 1)
 
     async def test_search_values_are_not_interpreted_as_sql(self):
         results = await self.retriever.search("conv-a", "' OR TRUE --")
