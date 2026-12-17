@@ -90,7 +90,7 @@ class PostgresHistoryRetriever:
                 {c['sequence']} AS sequence,
                 {c['message_id']} AS message_id,
                 {c['role']}::text AS role,
-                {c['content']} AS content,
+                COALESCE({c['content']}, '') AS content,
                 {c['created_at']},
                 {c['message_type']}::text AS message_type,
                 {c['request_id']}::text AS request_id,
