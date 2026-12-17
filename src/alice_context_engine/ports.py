@@ -10,6 +10,14 @@ from typing import Protocol, Sequence
 from .contracts import Checkpoint, Message, MessageRange
 
 
+class TokenCounter(Protocol):
+    """Estimate tokens for text using a model-compatible tokenizer when available."""
+
+    def count_text(self, text: str) -> int:
+        """Return a non-negative token estimate for text."""
+        ...
+
+
 class TranscriptReader(Protocol):
     """Read the canonical transcript without mutating it."""
 
