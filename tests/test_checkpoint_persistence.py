@@ -158,7 +158,7 @@ class CheckpointPersistenceTests(unittest.IsolatedAsyncioTestCase):
         checkpoint = Checkpoint(
             checkpoint_id="new",
             covered_range=MessageRange("conversation-1", 1, 2),
-            content="Decision (m999).",
+            content="Decision (source:m999).",
             format_version=1,
             created_at=datetime.now(timezone.utc),
             validated=True,
