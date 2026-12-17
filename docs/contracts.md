@@ -93,7 +93,7 @@ La planificación recibe únicamente los mensajes originales posteriores al últ
 - que las referencias explícitas a `message_id` existan en ese lote;
 - que las referencias explícitas `[seq:N]` estén dentro del rango.
 
-Las referencias de mensaje se escriben entre paréntesis, por ejemplo `(m-123)`. Las referencias de secuencia usan `[seq:12]`. Si no hay referencias, la validación devuelve una advertencia, no un error, para no rechazar resúmenes concisos que no las necesiten.
+Las referencias de mensaje se escriben con el formato explícito `(source:m-123)`. Las referencias de secuencia `[seq:12]` siguen validándose por compatibilidad con checkpoints anteriores, aunque el prompt actual no las genera. Si no hay referencias, la validación devuelve una advertencia, no un error, para no rechazar resúmenes concisos que no las necesiten.
 
 **Límite importante:** esta validación determinista comprueba integridad y procedencia explícita; no entiende el significado del lenguaje natural, no demuestra que cada afirmación esté respaldada y no detecta todas las contradicciones. Un resultado válido aquí no equivale a una aprobación semántica. La revisión asistida por modelo queda como siguiente capa, cuando los casos de evaluación demuestren que aporta valor.
 
@@ -152,3 +152,24 @@ El motor no impone un techo a la capacidad de Alice para consultar el historial 
 6. La salida de generación es una propuesta hasta que se valida.
 7. Las exclusiones del contexto deben ser explícitas y justificables.
 8. La ausencia de checkpoint o de recuperación no impide construir una vista con mensajes recientes.
+
+
+## 10. Recuperación histórica
+
+`HistoryRetriever.search(conversation_id, query, limit)` se invoca solo cuando Alice necesita información anterior. La implementación FTS inicial:
+
+- busca dentro de una sola conversación;
+- utiliza PostgreSQL `websearch_to_tsquery` con configuración `simple` por defecto;
+- ordena por `ts_rank_cd` y luego por secuencia descendente;
+- devuelve los mensajes originales completos, sin reescribir su contenido;
+- devuelve como máximo 100 resultados y no consulta la base ante una búsqueda vacía.
+
+El adaptador acepta el nombre de la tabla y los nombres de columnas como configuración. Los identificadores se validan y citan; los valores de búsqueda siempre se parametrizan. Para tablas grandes, se debe crear un índice GIN de expresión sobre la misma configuración y columna de contenido, por ejemplo:
+
+```sql
+CREATE INDEX messages_content_fts_idx
+ON alice_chat.messages
+USING GIN (to_tsvector('simple', COALESCE(content, '')));
+```
+
+El ejemplo es una guía para la tabla fuente real, no una migración del Context Engine. No se crea una copia del transcript ni una tabla paralela. La configuración `simple` evita asumir que todas las conversaciones están en español; puede configurarse otra configuración PostgreSQL si el despliegue lo justifica.
