@@ -51,7 +51,7 @@ class OllamaCheckpointGeneratorTests(unittest.IsolatedAsyncioTestCase):
             result = await generator.generate(MessageRange("conv-1", 0, 0), source())
         self.assertEqual(
             result,
-            "Primera afirmación (source:m-0)\\nSegunda afirmación (source:m-0)",
+            "Primera afirmación (source:m-0)\nSegunda afirmación (source:m-0)",
         )
 
     async def test_preserves_verified_sources_from_previous_checkpoint(self):
