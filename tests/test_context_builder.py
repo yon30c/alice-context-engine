@@ -161,7 +161,7 @@ class ContextBuilderTests(unittest.TestCase):
             validated=True,
         )
         budget = sum(
-            len(f"{role}: {content}\\n")
+            len(f"{role}: {content}\n")
             for role, content in (
                 ("user", "initial goal"),
                 ("assistant", "initial answer"),
