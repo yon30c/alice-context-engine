@@ -196,11 +196,10 @@ class CheckpointPersistenceTests(unittest.IsolatedAsyncioTestCase):
             )
 
         self.assertTrue(saved)
-        log_output = " ".join(captured.output)
-        self.assertIn("checkpoint_persistence_completed", log_output)
-        self.assertIn("duration_ms", log_output)
-        self.assertIn("message_count", log_output)
-        self.assertNotIn(private_content, log_output)
+        self.assertIn("checkpoint_persistence_completed", captured.records[0].getMessage())
+        self.assertTrue(hasattr(captured.records[0], "duration_ms"))
+        self.assertEqual(captured.records[0].message_count, 2)
+        self.assertNotIn(private_content, captured.records[0].getMessage())
 
 
 if __name__ == "__main__":
