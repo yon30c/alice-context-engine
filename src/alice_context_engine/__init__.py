@@ -7,6 +7,7 @@ from .checkpointing import (
     validate_checkpoint,
 )
 from .ports import CheckpointStore, TokenCounter
+from .prompts import build_checkpoint_prompt
 from .contracts import (
     Checkpoint,
     ContextRequest,
@@ -25,6 +26,7 @@ __all__ = [
     "Message",
     "MessageRange",
     "TokenCounter",
+    "build_checkpoint_prompt",
     "build_context",
     "persist_checkpoint",
     "plan_checkpoint_range",
