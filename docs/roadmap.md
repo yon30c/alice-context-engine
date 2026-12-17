@@ -92,7 +92,7 @@ Este roadmap convierte en decisiones de ingeniería los aprendizajes que extraji
 
 - Implementar una interfaz de recuperación independiente del proveedor.
 - Empezar con búsqueda de texto completo de PostgreSQL.
-- Devolver fragmentos breves con conversación, secuencia, fecha y origen.
+- Devolver mensajes originales coincidentes con conversación, secuencia, fecha y origen, sin alterar su contenido.
 - Permitir que el llamador indique el propósito o consulta de recuperación.
 - Evitar resultados irrelevantes o duplicados.
 - Añadir embeddings/pgvector solo si las pruebas muestran que FTS no basta.
