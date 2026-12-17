@@ -17,7 +17,10 @@ from alice_context_engine.adapters.ollama import (
     OllamaCheckpointGenerator,
     OllamaGenerationError,
 )
-from alice_context_engine.validation import validate_checkpoint_content
+from alice_context_engine.validation import (
+    normalize_source_references,
+    validate_checkpoint_content,
+)
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -77,6 +80,7 @@ async def run(args: argparse.Namespace) -> str:
         try:
             content = await generator.generate(message_range, messages)
             elapsed = time.perf_counter() - started
+            content = normalize_source_references(content, messages)
             validation = validate_checkpoint_content(content, message_range, messages)
             lines.extend([
                 f"- Latencia: {elapsed:.2f} s",
