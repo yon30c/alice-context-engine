@@ -7,6 +7,8 @@ from alice_context_engine import (
     Message,
     MessageRange,
     build_context,
+    plan_checkpoint_range,
+    validate_checkpoint,
 )
 
 
@@ -361,6 +363,117 @@ class ContextBuilderTests(unittest.TestCase):
         result = build_context(self.request(messages, "current", budget), self.counter)
         self.assertEqual([m.message_id for m in result.messages], ["anchor", "anchor-answer", "recent-user", "recent-answer", "current"])
         self.assertEqual({m.message_id for m in result.excluded}, {"old-user", "old-answer"})
+
+
+class CheckpointPlanningTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.messages = (
+            message(1, "m1", "user", "first"),
+            message(2, "m2", "assistant", "answer"),
+            message(3, "m3", "user", "next"),
+            message(4, "m4", "assistant", "response"),
+        )
+
+    def checkpoint(self, start: int, end: int) -> Checkpoint:
+        return Checkpoint(
+            checkpoint_id="cp",
+            covered_range=MessageRange("conversation-1", start, end),
+            content="validated summary",
+            format_version=1,
+            created_at=datetime.now(timezone.utc),
+            validated=True,
+        )
+
+    def test_plans_first_contiguous_range_without_checkpoint(self):
+        planned = plan_checkpoint_range(self.messages, max_messages=2)
+        self.assertEqual(planned, MessageRange("conversation-1", 1, 2))
+
+    def test_continues_immediately_after_latest_checkpoint(self):
+        planned = plan_checkpoint_range(
+            self.messages[2:],
+            checkpoint=self.checkpoint(1, 2),
+        )
+        self.assertEqual(planned, MessageRange("conversation-1", 3, 4))
+
+    def test_caps_range_size_without_skipping_messages(self):
+        planned = plan_checkpoint_range(self.messages, max_messages=3)
+        self.assertEqual(planned, MessageRange("conversation-1", 1, 3))
+
+    def test_returns_none_when_no_uncovered_messages_exist(self):
+        self.assertIsNone(plan_checkpoint_range((), checkpoint=self.checkpoint(1, 4)))
+
+    def test_rejects_gap_in_pending_transcript(self):
+        with self.assertRaisesRegex(ValueError, "contiguous"):
+            plan_checkpoint_range((self.messages[0], self.messages[2]))
+
+    def test_rejects_gap_after_checkpoint(self):
+        with self.assertRaisesRegex(ValueError, "immediately after"):
+            plan_checkpoint_range(
+                (self.messages[3],),
+                checkpoint=self.checkpoint(1, 2),
+            )
+
+    def test_rejects_checkpoint_from_another_conversation(self):
+        foreign = Checkpoint(
+            checkpoint_id="foreign",
+            covered_range=MessageRange("other", 1, 2),
+            content="summary",
+            format_version=1,
+            created_at=datetime.now(timezone.utc),
+            validated=True,
+        )
+        with self.assertRaisesRegex(ValueError, "different conversation"):
+            plan_checkpoint_range(self.messages, checkpoint=foreign)
+
+    def test_rejects_duplicate_sequence_or_message_id(self):
+        duplicate_sequence = (
+            self.messages[0],
+            message(1, "other", "assistant", "duplicate sequence"),
+        )
+        with self.assertRaisesRegex(ValueError, "duplicate sequence"):
+            plan_checkpoint_range(duplicate_sequence)
+
+        duplicate_id = (
+            self.messages[0],
+            message(2, "m1", "assistant", "duplicate id"),
+        )
+        with self.assertRaisesRegex(ValueError, "duplicate message_id"):
+            plan_checkpoint_range(duplicate_id)
+
+    def test_rejects_non_positive_batch_size(self):
+        with self.assertRaisesRegex(ValueError, "max_messages"):
+            plan_checkpoint_range(self.messages, max_messages=0)
+
+    def test_validates_exact_checkpoint_range_and_source_coverage(self):
+        checkpoint = self.checkpoint(1, 2)
+        validate_checkpoint(checkpoint, checkpoint.covered_range, self.messages[:2])
+
+    def test_rejects_checkpoint_range_mismatch(self):
+        checkpoint = self.checkpoint(1, 2)
+        with self.assertRaisesRegex(ValueError, "does not match"):
+            validate_checkpoint(
+                checkpoint,
+                MessageRange("conversation-1", 1, 3),
+                self.messages[:2],
+            )
+
+    def test_rejects_incomplete_source_messages_for_checkpoint(self):
+        checkpoint = self.checkpoint(1, 2)
+        with self.assertRaisesRegex(ValueError, "exactly cover"):
+            validate_checkpoint(checkpoint, checkpoint.covered_range, (self.messages[0],))
+
+    def test_rejects_checkpoint_with_unvalidated_flag(self):
+        checkpoint = Checkpoint(
+            checkpoint_id="unchecked",
+            covered_range=MessageRange("conversation-1", 1, 1),
+            content="summary",
+            format_version=1,
+            created_at=datetime.now(timezone.utc),
+            validated=True,
+        )
+        object.__setattr__(checkpoint, "validated", False)
+        with self.assertRaisesRegex(ValueError, "not validated"):
+            validate_checkpoint(checkpoint, checkpoint.covered_range, self.messages[:1])
 
 
 if __name__ == "__main__":
