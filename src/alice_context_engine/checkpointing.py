@@ -75,6 +75,8 @@ def validate_checkpoint(
     checkpoint: Checkpoint,
     expected_range: MessageRange,
     source_messages: Sequence[Message],
+    *,
+    previous_checkpoint: Checkpoint | None = None,
 ) -> None:
     """Validate checkpoint coverage against the exact original source range.
 
@@ -96,8 +98,12 @@ def validate_checkpoint(
     if actual_sequences != expected_sequences:
         raise ValueError("source messages must exactly cover the checkpoint range")
 
+    inherited_source_ids = ()
+    if previous_checkpoint is not None:
+        import re
+        inherited_source_ids = tuple(re.findall(r"\\(source:([^()< >\\s]+)\\)", previous_checkpoint.content))
     content_validation = validate_checkpoint_content(
-        checkpoint.content, expected_range, ordered
+        checkpoint.content, expected_range, ordered, inherited_source_ids
     )
     if not content_validation.valid:
         details = "; ".join(content_validation.errors)
@@ -120,7 +126,12 @@ async def persist_checkpoint(
     """
     started = time.perf_counter()
     try:
-        validate_checkpoint(checkpoint, expected_range, source_messages)
+        validate_checkpoint(
+            checkpoint,
+            expected_range,
+            source_messages,
+            previous_checkpoint=previous_checkpoint,
+        )
     except ValueError:
         _logger.warning(
             "checkpoint_validation_failed",
