@@ -33,8 +33,17 @@ class CheckpointStore(Protocol):
         """Return the latest valid checkpoint for a conversation, if any."""
         ...
 
-    async def save(self, checkpoint: Checkpoint) -> None:
-        """Persist checkpoint content and coverage atomically."""
+    async def save(
+        self,
+        checkpoint: Checkpoint,
+        *,
+        expected_previous_checkpoint_id: str | None,
+    ) -> bool:
+        """Atomically insert content and coverage if the expected predecessor is current.
+
+        Return False when another writer changed the latest checkpoint.
+        The adapter must commit checkpoint content and coverage in one transaction.
+        """
         ...
 
 
