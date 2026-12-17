@@ -111,8 +111,14 @@ def build_context(
     checkpoint = request.checkpoint
     if checkpoint and checkpoint.covered_range.conversation_id != request.conversation_id:
         raise ValueError("checkpoint belongs to a different conversation")
+    if checkpoint and (
+        checkpoint.covered_range.start_sequence
+        <= current.sequence
+        <= checkpoint.covered_range.end_sequence
+    ):
+        raise ValueError("checkpoint must not cover the current message")
 
-    excluded: list[ExcludedMessage] = []
+    excluded: list[ExcludedMessage] =
     active = list(messages)
     if checkpoint:
         covered = checkpoint.covered_range
