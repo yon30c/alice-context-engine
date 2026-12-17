@@ -3,10 +3,15 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
+import logging
+import time
 
 from .contracts import Checkpoint, Message, MessageRange
 from .ports import CheckpointStore
 from .validation import validate_checkpoint_content
+
+
+_logger = logging.getLogger(__name__)
 
 
 def _validate_source_messages(messages: Sequence[Message]) -> tuple[Message, ...]:
@@ -113,7 +118,20 @@ async def persist_checkpoint(
     errors are raised before the store is called; infrastructure errors
     propagate to the caller without changing the previous valid checkpoint.
     """
-    validate_checkpoint(checkpoint, expected_range, source_messages)
+    started = time.perf_counter()
+    try:
+        validate_checkpoint(checkpoint, expected_range, source_messages)
+    except ValueError:
+        _logger.warning(
+            "checkpoint_validation_failed",
+            extra={
+                "event": "checkpoint_validation_failed",
+                "message_count": len(source_messages),
+                "range_start": expected_range.start_sequence,
+                "range_end": expected_range.end_sequence,
+            },
+        )
+        raise
 
     if previous_checkpoint is None:
         expected_previous_id = None
@@ -124,7 +142,32 @@ async def persist_checkpoint(
             raise ValueError("new checkpoint must immediately follow the previous checkpoint")
         expected_previous_id = previous_checkpoint.checkpoint_id
 
-    return await store.save(
-        checkpoint,
-        expected_previous_checkpoint_id=expected_previous_id,
+    try:
+        saved = await store.save(
+            checkpoint,
+            expected_previous_checkpoint_id=expected_previous_id,
+        )
+    except Exception:
+        _logger.exception(
+            "checkpoint_persistence_failed",
+            extra={
+                "event": "checkpoint_persistence_failed",
+                "message_count": len(source_messages),
+                "range_start": expected_range.start_sequence,
+                "range_end": expected_range.end_sequence,
+            },
+        )
+        raise
+
+    _logger.info(
+        "checkpoint_persistence_completed",
+        extra={
+            "event": "checkpoint_persistence_completed",
+            "saved": saved,
+            "duration_ms": round((time.perf_counter() - started) * 1000, 2),
+            "message_count": len(source_messages),
+            "range_start": expected_range.start_sequence,
+            "range_end": expected_range.end_sequence,
+        },
     )
+    return saved
