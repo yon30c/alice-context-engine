@@ -280,5 +280,26 @@ class ContextBuilderTests(unittest.TestCase):
         )
 
 
+    def test_omits_old_complete_turns_but_keeps_anchor_and_recent_turn(self):
+        messages = (
+            message(1, "anchor", "user", "initial goal", "r1"),
+            message(2, "old-answer", "assistant", "old response", "r1", message_type="assistant_final"),
+            message(3, "middle-user", "user", "middle question", "r2"),
+            message(4, "middle-answer", "assistant", "middle response", "r2", message_type="assistant_final"),
+            message(5, "recent-user", "user", "recent question", "r3"),
+            message(6, "recent-answer", "assistant", "recent response", "r3", message_type="assistant_final"),
+            message(7, "current", "user", "now", "r4"),
+        )
+        budget = sum(len(f"{role}: {content}\\n") for role, content in (
+            ("user", "initial goal"), ("user", "recent question"),
+            ("assistant", "recent response"), ("user", "now"),
+        ))
+        result = build_context(self.request(messages, "current", budget), self.counter)
+        self.assertEqual([m.message_id for m in result.messages], ["anchor", "recent-user", "recent-answer", "current"])
+        self.assertEqual({m.message_id for m in result.excluded}, {"old-answer", "middle-user", "middle-answer"})
+        self.assertTrue(all(m.reason == "older_turn_omitted_to_fit_budget" for m in result.excluded))
+        self.assertFalse(result.budget_exceeded)
+
+
 if __name__ == "__main__":
     unittest.main()
