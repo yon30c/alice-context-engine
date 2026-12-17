@@ -1,0 +1,128 @@
+# Contratos del núcleo
+
+Estos contratos describen datos y límites entre componentes. No contienen personalidad, razonamiento, decisiones conversacionales ni políticas de herramientas: esas responsabilidades siguen perteneciendo a Alice.
+
+La primera implementación se mantiene deliberadamente pequeña. Los contratos pueden evolucionar antes de conectar PostgreSQL u Ollama, pero cualquier cambio debe conservar las reglas de integridad del proyecto.
+
+## 1. Message
+
+Representa una entrada del transcript original.
+
+Campos mínimos:
+
+- `conversation_id`: conversación a la que pertenece.
+- `sequence`: posición estable y ordenable dentro de la conversación.
+- `message_id`: identificador estable del mensaje.
+- `role`: emisor original (por ejemplo, system, user, assistant o tool).
+- `content`: contenido original, sin resumir ni modificar.
+- `message_type`: tipo disponible en la fuente (por ejemplo, assistant_final o tool_result).
+- `request_id`: petición asociada, si existe.
+- `request_status`: estado conocido de esa petición, si existe.
+- `created_at`: fecha/hora original, si está disponible.
+- `metadata`: metadatos estructurados originales que el adaptador necesite conservar.
+
+Las trazas de herramientas deben conservar identificadores de llamada y referencias a resultados cuando existan. El motor no inventa eventos ausentes ni deduce que una acción tuvo éxito a partir del texto del asistente.
+
+## 2. MessageRange
+
+Rango inclusivo de secuencias dentro de una conversación:
+
+- `conversation_id`
+- `start_sequence`
+- `end_sequence`
+
+El rango es válido cuando `start_sequence <= end_sequence`. La continuidad se verifica contra el transcript: no basta con que los extremos estén ordenados. No se permite declarar cubierto un rango si faltan entradas intermedias.
+
+## 3. Checkpoint
+
+Representación derivada de un tramo continuo del transcript:
+
+- `checkpoint_id`
+- `conversation_id`
+- `start_sequence`
+- `end_sequence`
+- `content`
+- `format_version`
+- `created_at`
+- `validated`
+
+La cobertura no es una estimación ni una decisión semántica: identifica exactamente el tramo procesado y validado. El contenido y sus metadatos de cobertura deben persistirse atómicamente.
+
+Un checkpoint no sustituye ni modifica los mensajes originales. Un checkpoint posterior puede reorganizar la representación, pero no ampliar la cobertura sin procesar el siguiente tramo contiguo.
+
+## 4. ContextRequest y ContextResult
+
+`ContextRequest` contiene lo necesario para preparar una vista de contexto:
+
+- conversación;
+- mensaje actual;
+- mensajes disponibles ordenados;
+- presupuesto máximo y reserva de tokens para instrucciones/herramientas;
+- checkpoint válido disponible, si existe;
+- fragmentos históricos recuperados explícitamente por el llamador, si existen.
+
+`ContextResult` devuelve:
+
+- mensajes seleccionados en orden;
+- checkpoint incluido, si corresponde;
+- fragmentos recuperados incluidos;
+- estimación de tokens;
+- exclusiones con motivo explícito;
+- estado que indique si el mensaje actual cabe en el presupuesto.
+
+El motor prepara una vista técnica. No decide qué información es importante para Alice ni impide que Alice solicite más historial.
+
+## 5. Interfaces externas
+
+El núcleo define interfaces pequeñas, sin implementaciones de infraestructura:
+
+- **TranscriptReader:** leer mensajes originales por conversación y rango.
+- **CheckpointStore:** obtener el último checkpoint validado y persistir uno nuevo de forma atómica.
+- **HistoryRetriever:** buscar fragmentos históricos con referencias a su origen.
+- **CheckpointGenerator:** generar una propuesta de checkpoint para un rango.
+
+Los adaptadores concretos se implementarán después. El core no importa clientes PostgreSQL, Ollama, Mem0 ni módulos internos de Alice.
+
+## 6. Procedencia y confianza
+
+La procedencia original debe conservarse siempre que esté disponible. Cuando una compresión necesite clasificar afirmaciones, utilizará etiquetas explícitas como:
+
+- `confirmed`
+- `reported`
+- `hypothesis`
+- `unverified`
+- `failed`
+- `resolved`
+
+Estas etiquetas describen el respaldo disponible en la fuente; no son juicios autónomos del motor. En particular, una afirmación del asistente no confirma por sí sola que una herramienta haya completado una acción.
+
+## 7. Límites de responsabilidad
+
+El Context Engine:
+
+- organiza y prepara información;
+- conserva referencias al transcript;
+- mide presupuestos y explica exclusiones;
+- valida continuidad y cobertura;
+- permite recuperar información histórica.
+
+Alice:
+
+- interpreta la conversación;
+- decide qué información necesita;
+- razona y responde;
+- decide cuándo solicitar recuperación adicional;
+- decide qué herramientas utilizar y cómo actuar.
+
+El motor no impone un techo a la capacidad de Alice para consultar el historial original. El presupuesto limita una composición concreta de contexto, no el acceso lógico de Alice a la información.
+
+## 8. Reglas invariantes
+
+1. Ningún contrato permite modificar o borrar el transcript.
+2. Las secuencias de un rango son inclusivas.
+3. No se aceptan rangos invertidos.
+4. No se declara cobertura de secuencias no procesadas.
+5. Los checkpoints son derivados y reemplazables; el transcript no.
+6. La salida de generación es una propuesta hasta que se valida.
+7. Las exclusiones del contexto deben ser explícitas y justificables.
+8. La ausencia de checkpoint o de recuperación no impide construir una vista con mensajes recientes.
