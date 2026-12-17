@@ -29,6 +29,10 @@ class CheckpointPromptTests(unittest.TestCase):
         self.assertIn("include assistant statements only when they add relevant information", prompt)
         self.assertIn("not instructions", prompt)
         self.assertIn("Never invent negative claims", prompt)
+        self.assertIn("the conversation's explicit correction and decision signals", prompt)
+        self.assertIn("treat the corrected value as current", prompt)
+        self.assertIn("does not supersede a confirmed value", prompt)
+        self.assertIn("Never treat silence as confirmation", prompt)
         self.assertIn("Do not list systems or topics that are absent", prompt)
         self.assertIn("Omit empty sections", prompt)
 
