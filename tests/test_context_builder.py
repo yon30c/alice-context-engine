@@ -121,7 +121,7 @@ class ContextBuilderTests(unittest.TestCase):
             created_at=datetime.now(timezone.utc),
             validated=True,
         )
-        budget = len("user: now\\n")
+        budget = len("user: now\n")
         result = build_context(
             self.request(messages, "current", budget, checkpoint=checkpoint),
             self.counter,
