@@ -1,7 +1,10 @@
 import unittest
 
 from alice_context_engine import Message, MessageRange
-from alice_context_engine.validation import validate_checkpoint_content
+from alice_context_engine.validation import (
+    normalize_source_references,
+    validate_checkpoint_content,
+)
 
 
 def source():
@@ -22,6 +25,18 @@ class CheckpointContentValidationTests(unittest.TestCase):
         self.assertTrue(result.valid)
         self.assertEqual(result.errors, ())
         self.assertEqual(result.warnings, ())
+
+    def test_normalizes_only_exact_parenthesized_source_ids(self):
+        raw = "Fecha indicada (m0); propuesta (m2); desconocida (m99)."
+        normalized = normalize_source_references(raw, source())
+        self.assertEqual(
+            normalized,
+            "Fecha indicada (source:m0); propuesta (source:m2); desconocida (m99).",
+        )
+
+    def test_normalizer_preserves_valid_references_and_bare_ids(self):
+        raw = "Cita (source:m0); referencia desnuda m1."
+        self.assertEqual(normalize_source_references(raw, source()), raw)
 
     def test_rejects_unknown_message_reference(self):
         result = validate_checkpoint_content(
