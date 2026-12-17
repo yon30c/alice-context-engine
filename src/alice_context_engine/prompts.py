@@ -68,7 +68,7 @@ def build_checkpoint_prompt(
         "details or silently resolve contradictions. Retain uncertainty. Avoid routine "
         "small talk and redundant restatements. Write in the dominant language of the "
         "source conversation. For important claims, cite the exact source message_id "
-        "in parentheses, for example (m-123), or cite a sequence as [seq:12]. "
+        "as (source:<message_id>), or cite a sequence as [seq:12]. "
         "Use concise, natural language and proofread the result. Omit empty sections; "
         "do not add generic status sections merely to fill space.\n\n"
         f"Conversation: {message_range.conversation_id}\n"
