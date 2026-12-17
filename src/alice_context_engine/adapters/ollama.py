@@ -13,7 +13,7 @@ from collections.abc import Sequence
 from typing import Any
 
 from ..contracts import Checkpoint, Message, MessageRange
-from ..prompts import build_checkpoint_prompt
+from ..prompts import build_checkpoint_prompt, build_source_aliases
 
 
 _logger = logging.getLogger(__name__)
@@ -43,9 +43,7 @@ def _render_structured_checkpoint(
             "invalid_output", "checkpoint claims must be a non-empty array", attempts=1
         )
 
-    valid_ids = {message.message_id for message in source_messages}
-    if previous_checkpoint is not None:
-        valid_ids.update(re.findall(r"\(source:([^()<> ]+)\)", previous_checkpoint.content))
+    aliases = build_source_aliases(source_messages, previous_checkpoint)
     rendered: list[str] = []
     for claim in claims:
         if not isinstance(claim, dict) or set(claim) != {"text", "sources"}:
@@ -62,15 +60,15 @@ def _render_structured_checkpoint(
             raise OllamaGenerationError(
                 "invalid_output", "checkpoint claim text must not contain message IDs", attempts=1
             )
-        if any(not isinstance(source, str) or source not in valid_ids for source in sources):
+        if any(not isinstance(source, str) or source not in aliases for source in sources):
             raise OllamaGenerationError(
-                "invalid_output", "checkpoint contains an unknown source message ID", attempts=1
+                "invalid_output", "checkpoint contains an unknown source reference", attempts=1
             )
         if len(set(sources)) != len(sources):
             raise OllamaGenerationError(
                 "invalid_output", "checkpoint claim contains duplicate source IDs", attempts=1
             )
-        citations = " ".join(f"(source:{source})" for source in sources)
+        citations = " ".join(f"(source:{aliases[source]})" for source in sources)
         rendered.append(f"{text.strip()} {citations}".rstrip())
 
     return "\n".join(rendered)
@@ -98,7 +96,7 @@ class OllamaCheckpointGenerator:
         base_url: str = "http://127.0.0.1:11434",
         model: str,
         timeout_seconds: float = 120.0,
-        max_output_tokens: int = 2048,
+        max_output_tokens: int = 4096,
         max_prompt_chars: int = 120_000,
         retries: int = 1,
     ) -> None:
