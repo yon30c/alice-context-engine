@@ -95,6 +95,14 @@ class PostgresHistoryRetrieverTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaisesRegex(ValueError, "invalid SQL identifier"):
             PostgresHistoryRetriever(FakePool(FakeConnection()), table="messages; DROP TABLE users")
 
+    async def test_rejects_unsafe_text_search_configuration(self):
+        with self.assertRaisesRegex(ValueError, "invalid SQL identifier"):
+            PostgresHistoryRetriever(
+                FakePool(FakeConnection()),
+                table="messages",
+                text_search_config="simple; DROP TABLE messages",
+            )
+
     async def test_optional_source_columns_can_be_disabled(self):
         connection = FakeConnection([row(created_at=None, message_type=None, request_id=None, request_status=None)])
         retriever = PostgresHistoryRetriever(
@@ -112,6 +120,9 @@ class PostgresHistoryRetrieverTests(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone(results[0].message_type)
         self.assertIsNone(results[0].request_id)
         self.assertIsNone(results[0].request_status)
+        sql, _ = connection.calls[0]
+        self.assertIn('NULL::timestamptz AS "created_at"', sql)
+        self.assertIn('NULL::text AS "message_type"', sql)
 
 
 if __name__ == "__main__":
