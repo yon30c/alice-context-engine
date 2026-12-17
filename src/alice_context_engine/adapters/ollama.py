@@ -21,6 +21,7 @@ _logger = logging.getLogger(__name__)
 def _render_structured_checkpoint(
     raw_content: str,
     source_messages: Sequence[Message],
+    previous_checkpoint: Checkpoint | None = None,
 ) -> str:
     """Validate model-provided provenance IDs and render citations deterministically."""
     try:
@@ -41,6 +42,9 @@ def _render_structured_checkpoint(
         )
 
     valid_ids = {message.message_id for message in source_messages}
+    if previous_checkpoint is not None:
+        import re
+        valid_ids.update(re.findall(r"\\(source:([^()< >\\s]+)\\)", previous_checkpoint.content))
     rendered: list[str] = []
     for claim in claims:
         if not isinstance(claim, dict) or set(claim) != {"text", "sources"}:
@@ -168,7 +172,7 @@ class OllamaCheckpointGenerator:
                         "Ollama returned an empty or invalid checkpoint",
                         attempts=attempt,
                     )
-                output = _render_structured_checkpoint(content, messages)
+                output = _render_structured_checkpoint(content, messages, previous_checkpoint)
                 _logger.info(
                     "checkpoint_generation_succeeded",
                     extra={
