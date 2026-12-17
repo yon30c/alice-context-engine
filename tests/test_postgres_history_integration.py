@@ -65,6 +65,8 @@ class PostgresHistoryIntegrationTests(unittest.IsolatedAsyncioTestCase):
                 ("conv-a", 2, "m2", "assistant", "De acuerdo, miércoles."),
                 ("conv-b", 1, "m3", "user", "La reunión será el miércoles."),
                 ("conv-a", 3, "m4", "user", "Prefiero respuestas breves."),
+                ("conv-a", 4, "m5", "user", "Los miércoles, después de revisar el calendario editorial, publicaremos los episodios."),
+                ("conv-a", 5, "m6", "user", "Los episodios nuevos se publican cada semana."),
             ],
         )
         self.retriever = PostgresHistoryRetriever(
@@ -87,6 +89,12 @@ class PostgresHistoryIntegrationTests(unittest.IsolatedAsyncioTestCase):
     async def test_search_values_are_not_interpreted_as_sql(self):
         results = await self.retriever.search("conv-a", "' OR TRUE --")
         self.assertEqual(results, ())
+
+    async def test_multi_term_query_excludes_partial_matches_and_ranks_closer_terms_first(self):
+        results = await self.retriever.search("conv-a", "episodios miércoles")
+
+        self.assertEqual({item.message_id for item in results}, {"m1", "m5"})
+        self.assertEqual(results[0].message_id, "m1")
 
     async def test_limit_is_applied_by_postgresql(self):
         results = await self.retriever.search("conv-a", "miércoles", limit=1)
