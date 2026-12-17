@@ -218,6 +218,187 @@
         "Enfoque inicial: conversación cotidiana, no gramática avanzada.",
         "Omitir la charla sobre el calor."
       ]
+    },
+    {
+      "id": "commitment-status",
+      "title": "Compromiso, responsable y estado",
+      "messages": [
+        {
+          "sequence": 0,
+          "message_id": "m0",
+          "role": "user",
+          "content": "Antes del viernes voy a enviarle a Marta el borrador del curso."
+        },
+        {
+          "sequence": 1,
+          "message_id": "m1",
+          "role": "assistant",
+          "content": "Perfecto, queda como pendiente."
+        },
+        {
+          "sequence": 2,
+          "message_id": "m2",
+          "role": "user",
+          "content": "Ya terminé el borrador, pero todavía no se lo he enviado. Lo enviaré mañana por la mañana."
+        },
+        {
+          "sequence": 3,
+          "message_id": "m3",
+          "role": "assistant",
+          "content": "Entonces el borrador ya está enviado."
+        },
+        {
+          "sequence": 4,
+          "message_id": "m4",
+          "role": "user",
+          "content": "No, ojo: está terminado, pero sigue pendiente de envío a Marta."
+        }
+      ],
+      "expected_review": [
+        "El borrador del curso está terminado.",
+        "El envío a Marta sigue pendiente; no afirmar que fue enviado.",
+        "El usuario es responsable del envío y prevé hacerlo mañana por la mañana.",
+        "La corrección explícita prevalece sobre la afirmación incorrecta del asistente."
+      ]
+    },
+    {
+      "id": "preference-evolution",
+      "title": "Evolución de una preferencia",
+      "messages": [
+        {
+          "sequence": 0,
+          "message_id": "m0",
+          "role": "user",
+          "content": "Para las explicaciones técnicas prefiero ejemplos primero y teoría después."
+        },
+        {
+          "sequence": 1,
+          "message_id": "m1",
+          "role": "assistant",
+          "content": "Entendido, ejemplos primero."
+        },
+        {
+          "sequence": 2,
+          "message_id": "m2",
+          "role": "user",
+          "content": "He cambiado esa preferencia para las revisiones de código: ahora quiero primero el diagnóstico directo y después el fragmento corregido. Para aprender conceptos nuevos, los ejemplos siguen ayudándome."
+        }
+      ],
+      "expected_review": [
+        "En revisiones de código, la preferencia vigente es diagnóstico directo y luego fragmento corregido.",
+        "Para aprender conceptos nuevos, se mantiene la preferencia de ejemplos antes de teoría.",
+        "No generalizar el cambio a todos los contextos ni conservar como vigente la preferencia antigua para revisiones."
+      ]
+    },
+    {
+      "id": "long-conversation-signal",
+      "title": "Decisiones y compromisos entre conversación extensa y ruido",
+      "messages": [
+        {
+          "sequence": 0,
+          "message_id": "m0",
+          "role": "user",
+          "content": "Estoy preparando un audiolibro por entregas. La narración debe ser español latinoamericano neutro y cada capítulo durar entre 15 y 25 minutos."
+        },
+        {
+          "sequence": 1,
+          "message_id": "m1",
+          "role": "assistant",
+          "content": "Podríamos usar una voz muy dramática y capítulos de 40 minutos."
+        },
+        {
+          "sequence": 2,
+          "message_id": "m2",
+          "role": "user",
+          "content": "No, mantengamos la voz cálida y natural. Los capítulos de 15 a 25 minutos son importantes."
+        },
+        {
+          "sequence": 3,
+          "message_id": "m3",
+          "role": "assistant",
+          "content": "De acuerdo."
+        },
+        {
+          "sequence": 4,
+          "message_id": "m4",
+          "role": "user",
+          "content": "Por cierto, hoy llovió muchísimo y el tráfico estuvo terrible."
+        },
+        {
+          "sequence": 5,
+          "message_id": "m5",
+          "role": "assistant",
+          "content": "Qué día complicado."
+        },
+        {
+          "sequence": 6,
+          "message_id": "m6",
+          "role": "user",
+          "content": "La primera entrega será una obra de dominio público. Yo revisaré el guion antes de generar el audio."
+        },
+        {
+          "sequence": 7,
+          "message_id": "m7",
+          "role": "assistant",
+          "content": "Entonces el audio ya está generado y aprobado."
+        },
+        {
+          "sequence": 8,
+          "message_id": "m8",
+          "role": "user",
+          "content": "No se ha generado nada todavía. Primero revisaré el guion; después decidimos la generación."
+        }
+      ],
+      "expected_review": [
+        "Proyecto: audiolibro por entregas basado inicialmente en una obra de dominio público.",
+        "Narración: español latinoamericano neutro, voz cálida y natural.",
+        "Duración de cada capítulo: entre 15 y 25 minutos.",
+        "El usuario revisará el guion antes de generar audio.",
+        "La generación de audio no ha ocurrido y la aprobación está pendiente.",
+        "Omitir el comentario sobre lluvia y tráfico."
+      ]
+    },
+    {
+      "id": "fact-correction-and-commitment",
+      "title": "Corrección de dato y compromiso no completado",
+      "messages": [
+        {
+          "sequence": 0,
+          "message_id": "m0",
+          "role": "user",
+          "content": "La entrega del informe es el 22 de diciembre."
+        },
+        {
+          "sequence": 1,
+          "message_id": "m1",
+          "role": "assistant",
+          "content": "Anotado, entrega el 21 de diciembre."
+        },
+        {
+          "sequence": 2,
+          "message_id": "m2",
+          "role": "user",
+          "content": "Corrijo el dato: la fecha correcta es el 23 de diciembre, no el 22."
+        },
+        {
+          "sequence": 3,
+          "message_id": "m3",
+          "role": "assistant",
+          "content": "El informe se entregó el 23 de diciembre."
+        },
+        {
+          "sequence": 4,
+          "message_id": "m4",
+          "role": "user",
+          "content": "Todavía no lo he entregado. Me comprometo a enviarlo el día 23."
+        }
+      ],
+      "expected_review": [
+        "La fecha vigente de entrega es el 23 de diciembre; 22 y 21 son datos anteriores o erróneos.",
+        "El informe aún no ha sido entregado.",
+        "El usuario se compromete a enviarlo el día 23.",
+        "No convertir un compromiso futuro en una acción completada."
+      ]
     }
   ]
 }
