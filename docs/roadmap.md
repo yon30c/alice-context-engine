@@ -31,7 +31,8 @@ Este roadmap convierte en decisiones de ingeniería los aprendizajes que extraji
 
 **Objetivo:** construir contexto útil y seguro sin depender de un LLM.
 
-- Seleccionar el mensaje actual completo y los turnos recientes completos.
+- Conservar el primer turno como ancla y el turno actual completo; si falta presupuesto, omitir turnos completos antiguos antes que los recientes, con exclusiones explícitas.
+- Si un checkpoint no cabe, restaurar sus mensajes fuente antes de aplicar la selección normal.
 - Calcular presupuesto considerando instrucciones y herramientas.
 - Podar resultados antiguos de herramientas cuando sea seguro y necesario.
 - Proteger pares de llamada a herramienta y resultado mediante sus identificadores, incluso si aparecen bajo distintos request_id; nunca dejar trazas partidas.
@@ -155,6 +156,6 @@ No implementaremos todas las fases a la vez:
 ## Estado
 
 - Fase 0: contratos neutrales y puertos mínimos implementados.
-- Fase 1: primer constructor determinista y pruebas unitarias añadidos; falta ejecutar y ampliar la validación antes de cerrar la fase.
+- Fase 1: selección determinista de turnos, poda segura de trazas y fallback de checkpoint implementados; pruebas añadidas, pendientes de ejecución local.
 - Fases 2–6: pendientes.
 - Integración con el repositorio principal Alice: aplazada expresamente.
