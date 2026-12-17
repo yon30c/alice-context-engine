@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
+import time
 import urllib.error
 import urllib.request
 from collections.abc import Sequence
@@ -11,6 +13,9 @@ from typing import Any
 
 from ..contracts import Checkpoint, Message, MessageRange
 from ..prompts import build_checkpoint_prompt
+
+
+_logger = logging.getLogger(__name__)
 
 
 class OllamaGenerationError(RuntimeError):
@@ -60,8 +65,22 @@ class OllamaCheckpointGenerator:
         messages: Sequence[Message],
         previous_checkpoint: Checkpoint | None = None,
     ) -> str:
+        started = time.perf_counter()
         prompt = build_checkpoint_prompt(message_range, messages, previous_checkpoint)
-        if len(prompt) > self._max_prompt_chars:
+        prompt_chars = len(prompt)
+        if prompt_chars > self._max_prompt_chars:
+            _logger.warning(
+                "checkpoint_generation_failed",
+                extra={
+                    "event": "checkpoint_generation_failed",
+                    "failure_category": "input_limit",
+                    "attempts": 0,
+                    "prompt_chars": prompt_chars,
+                    "message_count": len(messages),
+                    "range_start": message_range.start_sequence,
+                    "range_end": message_range.end_sequence,
+                },
+            )
             raise OllamaGenerationError(
                 "input_limit",
                 "checkpoint prompt exceeds configured character limit",
@@ -99,7 +118,21 @@ class OllamaCheckpointGenerator:
                         "Ollama returned an empty or invalid checkpoint",
                         attempts=attempt,
                     )
-                return content.strip()
+                output = content.strip()
+                _logger.info(
+                    "checkpoint_generation_succeeded",
+                    extra={
+                        "event": "checkpoint_generation_succeeded",
+                        "attempts": attempt,
+                        "duration_ms": round((time.perf_counter() - started) * 1000, 2),
+                        "prompt_chars": prompt_chars,
+                        "output_chars": len(output),
+                        "message_count": len(messages),
+                        "range_start": message_range.start_sequence,
+                        "range_end": message_range.end_sequence,
+                    },
+                )
+                return output
             except OllamaGenerationError as exc:
                 if exc.category not in {"transient", "timeout"}:
                     raise
@@ -107,6 +140,19 @@ class OllamaCheckpointGenerator:
                     exc.category, str(exc), attempts=attempt
                 )
                 if attempt > self._retries:
+                    _logger.warning(
+                        "checkpoint_generation_failed",
+                        extra={
+                            "event": "checkpoint_generation_failed",
+                            "failure_category": last_error.category,
+                            "attempts": attempt,
+                            "duration_ms": round((time.perf_counter() - started) * 1000, 2),
+                            "prompt_chars": prompt_chars,
+                            "message_count": len(messages),
+                            "range_start": message_range.start_sequence,
+                            "range_end": message_range.end_sequence,
+                        },
+                    )
                     raise last_error from exc
             except (TimeoutError, urllib.error.URLError) as exc:
                 category = "timeout" if isinstance(exc, TimeoutError) else "transient"
