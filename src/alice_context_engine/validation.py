@@ -30,6 +30,7 @@ def validate_checkpoint_content(
     content: str,
     expected_range: MessageRange,
     source_messages: Sequence[Message],
+    inherited_source_ids: Sequence[str] = (),
 ) -> CheckpointContentValidation:
     """Check basic content integrity and every explicit source reference.
 
@@ -57,7 +58,7 @@ def validate_checkpoint_content(
     if len({item.message_id for item in ordered}) != len(ordered):
         errors.append("source messages contain duplicate message IDs")
 
-    source_ids = {item.message_id for item in ordered}
+    source_ids = {item.message_id for item in ordered} | set(inherited_source_ids)
     valid_reference_spans = [match.span() for match in _MESSAGE_REFERENCE.finditer(content)]
     references = _MESSAGE_REFERENCE.findall(content)
     for reference in references:
