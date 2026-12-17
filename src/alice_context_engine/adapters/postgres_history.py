@@ -55,14 +55,14 @@ class PostgresHistoryRetriever:
             "message_id": _quote_identifier(message_id_column),
             "role": _quote_identifier(role_column),
             "content": _quote_identifier(content_column),
-            "created_at": self._optional_column(created_at_column, "created_at"),
+            "created_at": self._optional_column(created_at_column, "created_at", "timestamptz"),
             "message_type": self._optional_column(message_type_column, "message_type"),
             "request_id": self._optional_column(request_id_column, "request_id"),
             "request_status": self._optional_column(request_status_column, "request_status"),
         }
 
     @staticmethod
-    def _optional_column(value: str | None, alias: str) -> str:
+    def _optional_column(value: str | None, alias: str, sql_type: str = "text") -> str:
         return f'{_quote_identifier(value)} AS "{alias}"' if value else f'NULL AS "{alias}"'
 
     async def search(
