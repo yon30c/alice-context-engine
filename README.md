@@ -92,4 +92,4 @@ El motor estará listo para integrarse cuando pueda demostrar que:
 
 ## Estado
 
-Fase 0: contratos y puertos mínimos implementados. Fase 1: selección determinista de turnos, poda segura de trazas, fallback de checkpoint y 16 pruebas unitarias añadidas. La suite aún debe ejecutarse en el servidor Debian. No hay conexión a servicios externos ni integración con Alice.
+Fase 0: contratos y puertos mínimos implementados. Fase 1: completada y verificada en Debian. Fase 2: planificación, validación, coordinación compare-and-set y adaptador PostgreSQL transaccional implementados; pendientes las pruebas locales y la verificación contra PostgreSQL real. El esquema `alice_context` es independiente del transcript de Alice. No hay integración con el repositorio principal.
