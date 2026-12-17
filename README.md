@@ -55,25 +55,15 @@ Construir un componente pequeño, fiable y comprobable de forma independiente qu
 
 ## Plan de trabajo
 
-### Fase 1 — Contratos y núcleo
-- Definir modelos neutrales para mensajes, rangos, checkpoints y contexto.
-- Implementar selección de mensajes, cálculo de presupuesto y validación de cobertura sin depender de servicios externos.
-- Añadir pruebas unitarias del núcleo.
+- **Fase 0 — Contratos y límites:** modelos neutrales e interfaces, sin acoplamiento a Alice ni a infraestructura.
+- **Fase 1 — Núcleo determinista:** selección de mensajes, presupuesto y poda segura sin LLM.
+- **Fase 2 — Checkpoints:** cobertura continua, validación, persistencia atómica y reanudación.
+- **Fase 3 — Compresión asistida:** generación desacoplada, límites y fallos controlados.
+- **Fase 4 — Recuperación histórica:** búsqueda FTS bajo demanda con procedencia.
+- **Fase 5 — Robustez:** pruebas, métricas y evaluación.
+- **Fase 6 — Integración:** adaptador pequeño y reversible hacia Alice.
 
-### Fase 2 — Persistencia y generación
-- Adaptador de transcript/checkpoints para PostgreSQL.
-- Adaptador de generación compatible con Ollama.
-- Recuperación histórica mediante búsqueda de texto completo; embeddings/Mem0 serán opcionales y no bloquearán el núcleo.
-
-### Fase 3 — Robustez
-- Manejo de límites de entrada/salida, errores temporales y fallos permanentes.
-- Validación de checkpoints, persistencia atómica y reanudación segura.
-- Métricas y logs sin contenido privado.
-
-### Fase 4 — Integración con Alice
-- Adaptador fino hacia las tablas y contratos existentes de Alice.
-- Sustituir la construcción/resumen de contexto anterior solo después de validar el módulo de forma independiente.
-- No modificar Alice durante las fases anteriores.
+No se avanza de fase para ocultar problemas de una anterior.
 
 ## Criterios de aceptación
 
@@ -91,4 +81,4 @@ El motor estará listo para integrarse cuando pueda demostrar que:
 
 ## Estado
 
-Diseño inicial. Aún no hay implementación ni integración con Alice.
+Fase 0 en curso: contratos documentados y primeros modelos neutrales implementados. Sin conexión a servicios externos ni integración con Alice.
