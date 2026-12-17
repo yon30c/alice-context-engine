@@ -365,6 +365,21 @@ class ContextBuilderTests(unittest.TestCase):
         self.assertEqual({m.message_id for m in result.excluded}, {"old-user", "old-answer"})
 
 
+    def test_context_metrics_are_logged_without_message_content(self):
+        private_text = "private-conversation-content-123"
+        current = message(1, "current", "user", private_text)
+        with self.assertLogs("alice_context_engine.context_builder", level="DEBUG") as captured:
+            result = build_context(
+                self.request((current,), "current", 100),
+                self.counter,
+            )
+
+        self.assertEqual(result.estimated_tokens, len(f"user: {private_text}\\n"))
+        self.assertIn("context_composition_completed", captured.output[0])
+        self.assertIn("selected_message_count", captured.output[0])
+        self.assertNotIn(private_text, captured.output[0])
+
+
 class CheckpointPlanningTests(unittest.TestCase):
     def setUp(self) -> None:
         self.messages = (
