@@ -162,5 +162,6 @@ No implementaremos todas las fases a la vez:
 - Fase 2: planificador, validador, coordinador y adaptador PostgreSQL transaccional implementados. El adaptador usa bloqueo de fila y compare-and-set, conserva checkpoints anteriores y actualiza la cabeza dentro de una transacción. 43 pruebas superadas en Debian, incluida la integración real contra PostgreSQL: concurrencia inicial, compare-and-set y avance secuencial verificados.
 - Fase 3: completada. Constructor de prompts, adaptador Ollama, filtro determinista de integridad y evaluación semántica con siete escenarios sintéticos implementados y revisados manualmente en Debian.
 - Fase 4: completada y verificada en Debian: recuperador PostgreSQL FTS sobre la tabla de transcript existente, sin duplicar el historial. 75 pruebas superadas, incluidas las pruebas de integración PostgreSQL; compilación correcta.
-- Fases 5–6: pendientes.
+- Fase 5: en progreso. Verificados en Debian 83 tests y compilación correcta. Incluye integración PostgreSQL para concurrencia/CAS, avance secuencial, recuperación tras recrear el pool, rollback ante fallo de inserción y reanudación del rango pendiente después de una interrupción simulada; también límites, timeouts, salidas inválidas y reintentos acotados de Ollama.
+- Fase 6: pendiente.
 - Integración con el repositorio principal Alice: aplazada expresamente.
