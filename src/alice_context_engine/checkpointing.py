@@ -148,10 +148,11 @@ async def persist_checkpoint(
             expected_previous_checkpoint_id=expected_previous_id,
         )
     except Exception:
-        _logger.exception(
+        _logger.error(
             "checkpoint_persistence_failed",
             extra={
                 "event": "checkpoint_persistence_failed",
+                "failure_type": "database_or_store_error",
                 "message_count": len(source_messages),
                 "range_start": expected_range.start_sequence,
                 "range_end": expected_range.end_sequence,
