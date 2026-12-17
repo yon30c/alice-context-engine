@@ -108,8 +108,8 @@ def build_context(
 ) -> ContextResult:
     """Build a deterministic context view.
 
-    User messages and assistant final answers are never pruned merely because
-    they are old. Only complete, tool-only units may be removed to fit budget.
+    The first user turn and current turn are protected. When needed, complete
+    older turns are omitted before recent turns; tool traces are indivisible.
     The current message is always retained, even when it alone exceeds budget.
     """
     messages = tuple(sorted(request.messages, key=lambda item: item.sequence))
@@ -254,12 +254,24 @@ def build_context(
     # A checkpoint is a derived convenience, not a reason to lose live messages.
     if selected_checkpoint and total_cost() > available:
         selected_checkpoint = None
-        excluded = [
-            ExcludedMessage(item.message_id, item.sequence, "checkpoint_omitted_to_fit_budget")
-            if item.reason == "represented_by_checkpoint"
-            else item
-            for item in excluded
-        ]
+        # Without the checkpoint, its source messages must be restored.
+        excluded = [item for item in excluded if item.reason != "represented_by_checkpoint"]
+        selected_units = _message_units(messages)
+        first_user = next((item for item in messages if item.role == "user"), None)
+        protected_ids = {current.message_id}
+        if first_user is not None:
+            protected_ids.add(first_user.message_id)
+        protected_units = {
+            id(unit) for unit in selected_units
+            if any(item.message_id in protected_ids for item in unit.messages)
+        }
+        for unit in selected_units:
+            if total_cost() <= available:
+                break
+            if id(unit) not in protected_units and unit.tool_only:
+                selected_units.remove(unit)
+                for message in unit.messages:
+                    excluded.append(ExcludedMessage(message.message_id, message.sequence, "old_tool_trace_pruned_to_fit_budget"))
 
     selected_messages = tuple(
         sorted(
