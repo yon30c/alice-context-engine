@@ -154,6 +154,7 @@ No implementaremos todas las fases a la vez:
 
 ## Estado
 
-- Fase 0: contratos documentados y primeros modelos neutrales implementados; interfaces externas pendientes de cerrar.
-- Fases 1–6: pendientes.
+- Fase 0: contratos neutrales y puertos mínimos implementados.
+- Fase 1: primer constructor determinista y pruebas unitarias añadidos; falta ejecutar y ampliar la validación antes de cerrar la fase.
+- Fases 2–6: pendientes.
 - Integración con el repositorio principal Alice: aplazada expresamente.
