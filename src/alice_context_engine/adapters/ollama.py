@@ -149,7 +149,7 @@ class OllamaCheckpointGenerator:
             "model": self._model,
             "format": "json",
             "stream": False,
-            "messages": [{"role": "user", "content": prompt}],
+            "messages": [{"role": "system", "content": prompt}],
             "options": {"num_predict": self._max_output_tokens},
         }
 
