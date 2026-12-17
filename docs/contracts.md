@@ -80,6 +80,7 @@ El núcleo define interfaces pequeñas, sin implementaciones de infraestructura:
 - **CheckpointStore:** obtener el último checkpoint validado y persistir uno nuevo de forma atómica.
 - **HistoryRetriever:** buscar fragmentos históricos con referencias a su origen.
 - **CheckpointGenerator:** generar una propuesta de checkpoint para un rango.
+- **TokenCounter:** estimar tokens del texto con un tokenizer compatible cuando esté disponible.
 
 Los adaptadores concretos se implementarán después. El core no importa clientes PostgreSQL, Ollama, Mem0 ni módulos internos de Alice.
 
