@@ -47,7 +47,7 @@ class PostgresHistoryRetriever:
     ) -> None:
         self._pool = pool
         self._table = _quote_identifier(table, qualified=True)
-        _quote_identifier(text_search_config)  # validate before interpolation
+        _quote_identifier(text_search_config, qualified=True)  # validate before interpolation
         self._config = text_search_config
         self._columns = {
             "conversation_id": _quote_identifier(conversation_id_column),
