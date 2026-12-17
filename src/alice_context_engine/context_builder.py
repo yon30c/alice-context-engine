@@ -1,0 +1,232 @@
+"""Deterministic context composition without an LLM or database."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Iterable, Sequence
+
+from .contracts import (
+    Checkpoint,
+    ContextRequest,
+    ContextResult,
+    ExcludedMessage,
+    Message,
+)
+from .ports import TokenCounter
+
+
+@dataclass(frozen=True, slots=True)
+class _MessageUnit:
+    """An indivisible group of messages for safe tool-trace pruning."""
+
+    messages: tuple[Message, ...]
+    tool_only: bool
+
+    @property
+    def first_sequence(self) -> int:
+        return self.messages[0].sequence
+
+
+def _message_units(messages: Sequence[Message]) -> list[_MessageUnit]:
+    """Group request messages; keep unkeyed tool traces as contiguous units."""
+    by_request: dict[str, list[Message]] = {}
+    unkeyed: list[Message] = []
+    for message in messages:
+        if message.request_id is not None:
+            by_request.setdefault(message.request_id, []).append(message)
+        else:
+            unkeyed.append(message)
+
+    units: list[_MessageUnit] = []
+    for group in by_request.values():
+        ordered = tuple(sorted(group, key=lambda item: item.sequence))
+        tool_only = all(
+            item.role == "tool"
+            or item.tool_call_id is not None
+            or bool(item.tool_call_ids)
+            for item in ordered
+        )
+        units.append(_MessageUnit(ordered, tool_only))
+
+    # Without a request id, preserve adjacent tool-call/result traces together.
+    current: list[Message] = []
+    for message in sorted(unkeyed, key=lambda item: item.sequence):
+        is_tool_trace = (
+            message.role == "tool"
+            or message.tool_call_id is not None
+            or bool(message.tool_call_ids)
+        )
+        if is_tool_trace:
+            current.append(message)
+        else:
+            if current:
+                units.append(_MessageUnit(tuple(current), True))
+                current = []
+            units.append(_MessageUnit((message,), False))
+    if current:
+        units.append(_MessageUnit(tuple(current), True))
+
+    return sorted(units, key=lambda unit: unit.first_sequence)
+
+
+def _count(counter: TokenCounter, text: str) -> int:
+    amount = counter.count_text(text)
+    if amount < 0:
+        raise ValueError("TokenCounter returned a negative token count")
+    return amount
+
+
+def _message_cost(counter: TokenCounter, message: Message) -> int:
+    # Include role and separators so content-only estimates do not undercount.
+    return _count(counter, f"{message.role}: {message.content}\n")
+
+
+def _messages_cost(counter: TokenCounter, messages: Iterable[Message]) -> int:
+    return sum(_message_cost(counter, message) for message in messages)
+
+
+def build_context(
+    request: ContextRequest,
+    token_counter: TokenCounter,
+) -> ContextResult:
+    """Build a deterministic context view.
+
+    User messages and assistant final answers are never pruned merely because
+    they are old. Only complete, tool-only units may be removed to fit budget.
+    The current message is always retained, even when it alone exceeds budget.
+    """
+    messages = tuple(sorted(request.messages, key=lambda item: item.sequence))
+    if len({item.message_id for item in messages}) != len(messages):
+        raise ValueError("duplicate message_id in transcript input")
+    if len({item.sequence for item in messages}) != len(messages):
+        raise ValueError("duplicate sequence in transcript input")
+
+    current_matches = [
+        item for item in messages if item.message_id == request.current_message_id
+    ]
+    if len(current_matches) != 1:
+        raise ValueError("current_message_id must identify exactly one transcript message")
+    current = current_matches[0]
+
+    checkpoint = request.checkpoint
+    if checkpoint and checkpoint.covered_range.conversation_id != request.conversation_id:
+        raise ValueError("checkpoint belongs to a different conversation")
+
+    excluded: list[ExcludedMessage] = []
+    active = list(messages)
+    if checkpoint:
+        covered = checkpoint.covered_range
+        retained: list[Message] = []
+        for message in active:
+            if covered.start_sequence <= message.sequence <= covered.end_sequence:
+                excluded.append(
+                    ExcludedMessage(
+                        message.message_id,
+                        message.sequence,
+                        "represented_by_checkpoint",
+                    )
+                )
+            else:
+                retained.append(message)
+        active = retained
+
+    # The current message must remain available as its original, unmodified entry.
+    if current not in active:
+        active.append(current)
+        active.sort(key=lambda item: item.sequence)
+        excluded = [
+            item for item in excluded if item.message_id != current.message_id
+        ]
+
+    units = _message_units(active)
+    kept_ids = {item.message_id for item in active}
+    recovered_by_id = {
+        item.message_id: item
+        for item in request.recovered_messages
+        if item.message_id not in kept_ids
+    }
+    recovered = tuple(
+        sorted(recovered_by_id.values(), key=lambda item: item.sequence)
+    )
+
+    available = request.token_budget - request.reserved_tokens
+    current_cost = _message_cost(token_counter, current)
+    current_fits = current_cost <= available
+
+    selected_checkpoint = checkpoint
+    selected_units = list(units)
+    selected_recovered = list(recovered)
+
+    def total_cost() -> int:
+        message_list = [
+            message
+            for unit in selected_units
+            for message in unit.messages
+        ]
+        value = _messages_cost(token_counter, message_list)
+        value += _messages_cost(token_counter, selected_recovered)
+        if selected_checkpoint:
+            value += _count(token_counter, selected_checkpoint.content)
+        return value
+
+    # Prune only complete tool-only units, oldest first. Never split a trace.
+    for unit in units:
+        if total_cost() <= available:
+            break
+        if not unit.tool_only or current in unit.messages:
+            continue
+        selected_units.remove(unit)
+        for message in unit.messages:
+            excluded.append(
+                ExcludedMessage(
+                    message.message_id,
+                    message.sequence,
+                    "old_tool_trace_pruned_to_fit_budget",
+                )
+            )
+
+    # Retrieved history is optional material supplied by the caller. Drop the
+    # oldest retrieved fragments first, with an explicit reason, if necessary.
+    for message in recovered:
+        if total_cost() <= available:
+            break
+        if message in selected_recovered:
+            selected_recovered.remove(message)
+            excluded.append(
+                ExcludedMessage(
+                    message.message_id,
+                    message.sequence,
+                    "recovered_fragment_omitted_to_fit_budget",
+                )
+            )
+
+    # A checkpoint is a derived convenience, not a reason to lose live messages.
+    if selected_checkpoint and total_cost() > available:
+        selected_checkpoint = None
+
+    selected_messages = tuple(
+        sorted(
+            (message for unit in selected_units for message in unit.messages),
+            key=lambda item: item.sequence,
+        )
+    )
+    estimated = (
+        _messages_cost(token_counter, selected_messages)
+        + _messages_cost(token_counter, selected_recovered)
+        + (
+            _count(token_counter, selected_checkpoint.content)
+            if selected_checkpoint
+            else 0
+        )
+    )
+
+    return ContextResult(
+        messages=selected_messages,
+        checkpoint=selected_checkpoint,
+        recovered_messages=tuple(selected_recovered),
+        estimated_tokens=estimated,
+        available_tokens=available,
+        excluded=tuple(sorted(excluded, key=lambda item: item.sequence)),
+        current_message_fits=current_fits,
+        budget_exceeded=estimated > available,
+    )
