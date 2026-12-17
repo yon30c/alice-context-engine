@@ -161,6 +161,7 @@ El motor no impone un techo a la capacidad de Alice para consultar el historial 
 - busca dentro de una sola conversación;
 - utiliza PostgreSQL `websearch_to_tsquery` con configuración `simple` por defecto;
 - ordena por `ts_rank_cd` y luego por secuencia descendente;
+- con la sintaxis natural de `websearch_to_tsquery`, los términos separados se combinan como AND salvo que la consulta indique otra cosa;
 - devuelve los mensajes originales completos, sin reescribir su contenido;
 - devuelve como máximo 100 resultados y no consulta la base ante una búsqueda vacía.
 
@@ -172,7 +173,7 @@ ON alice_chat.messages
 USING GIN (to_tsvector('simple', COALESCE(content, '')));
 ```
 
-El ejemplo es una guía para la tabla fuente real, no una migración del Context Engine. No se crea una copia del transcript ni una tabla paralela. La configuración `simple` evita asumir que todas las conversaciones están en español; puede configurarse otra configuración PostgreSQL si el despliegue lo justifica.
+El ejemplo es una guía para la tabla fuente real, no una migración del Context Engine. No se crea una copia del transcript ni una tabla paralela. La configuración `simple` evita asumir que todas las conversaciones están en español, pero no aplica stemming: por ejemplo, formas como «publicar» y «publicaremos» no se consideran necesariamente equivalentes. La búsqueda de varios términos exige por defecto que todos aparezcan; esto reduce coincidencias parciales, aunque puede dejar fuera paráfrasis y variantes morfológicas. La evaluación de integración debe comprobar coincidencias múltiples, exclusión de coincidencias parciales y orden por proximidad. Puede configurarse otra configuración PostgreSQL si el despliegue lo justifica, siempre que exista el índice GIN correspondiente.
 
 
 ## 11. Observabilidad sin contenido privado
