@@ -161,6 +161,6 @@ No implementaremos todas las fases a la vez:
 - Fase 1: completada y verificada en Debian (`greed`): 17 pruebas unitarias superadas, instalación editable correcta y compilación correcta.
 - Fase 2: planificador, validador, coordinador y adaptador PostgreSQL transaccional implementados. El adaptador usa bloqueo de fila y compare-and-set, conserva checkpoints anteriores y actualiza la cabeza dentro de una transacción. 43 pruebas superadas en Debian, incluida la integración real contra PostgreSQL: concurrencia inicial, compare-and-set y avance secuencial verificados.
 - Fase 3: completada. Constructor de prompts, adaptador Ollama, filtro determinista de integridad y evaluación semántica con siete escenarios sintéticos implementados y revisados manualmente en Debian.
-- Fase 4: en implementación. Recuperador PostgreSQL FTS sobre la tabla de transcript existente; no duplica el historial. Pendiente validar con pruebas locales y PostgreSQL real.
+- Fase 4: completada y verificada en Debian: recuperador PostgreSQL FTS sobre la tabla de transcript existente, sin duplicar el historial. 75 pruebas superadas, incluidas las pruebas de integración PostgreSQL; compilación correcta.
 - Fases 5–6: pendientes.
 - Integración con el repositorio principal Alice: aplazada expresamente.
