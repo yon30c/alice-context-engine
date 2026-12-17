@@ -43,7 +43,7 @@ class PostgresHistoryIntegrationTests(unittest.IsolatedAsyncioTestCase):
                 ("conv-a", 1, "m1", "user", "Publicaremos los episodios los miércoles."),
                 ("conv-a", 2, "m2", "assistant", "De acuerdo, miércoles."),
                 ("conv-b", 1, "m3", "user", "La reunión será el miércoles."),
-                ("conv-a", 3, "user", "m4", "Prefiero respuestas breves."),
+                ("conv-a", 3, "m4", "user", "Prefiero respuestas breves."),
             ],
         )
         self.retriever = PostgresHistoryRetriever(self.pool, table=self.table)
