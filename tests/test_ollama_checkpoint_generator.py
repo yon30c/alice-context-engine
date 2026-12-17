@@ -33,6 +33,7 @@ class OllamaCheckpointGeneratorTests(unittest.IsolatedAsyncioTestCase):
         payload = call.call_args.args[0]
         self.assertEqual(payload["model"], "test-model")
         self.assertEqual(payload["format"], "json")
+        self.assertEqual(payload["messages"][0]["role"], "system")
         self.assertFalse(payload["stream"])
         self.assertEqual(payload["options"]["num_predict"], 2048)
 
