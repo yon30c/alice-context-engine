@@ -46,7 +46,7 @@ def normalize_source_references(
             return f"(source:{message_id})"
         return match.group(0)
 
-    return re.sub(r"\\(([^()\\s]+)\\)", replace_reference, content)
+    return re.sub(r"\(([^()\s]+)\)", replace_reference, content)
 
 def validate_checkpoint_content(
     content: str,
