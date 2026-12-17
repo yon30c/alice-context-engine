@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+from collections import Counter
 from dataclasses import dataclass
+import logging
 from typing import Iterable, Sequence
 
 from .contracts import (
@@ -13,6 +15,9 @@ from .contracts import (
     Message,
 )
 from .ports import TokenCounter
+
+
+_logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True, slots=True)
@@ -324,7 +329,7 @@ def build_context(
         )
     )
 
-    return ContextResult(
+    result = ContextResult(
         messages=selected_messages,
         checkpoint=selected_checkpoint,
         recovered_messages=tuple(selected_recovered),
@@ -334,3 +339,21 @@ def build_context(
         current_message_fits=current_fits,
         budget_exceeded=estimated > available,
     )
+    exclusion_counts = dict(Counter(item.reason for item in result.excluded))
+    _logger.debug(
+        "context_composition_completed",
+        extra={
+            "event": "context_composition_completed",
+            "input_message_count": len(messages),
+            "selected_message_count": len(result.messages),
+            "recovered_message_count": len(result.recovered_messages),
+            "excluded_message_count": len(result.excluded),
+            "exclusion_counts": exclusion_counts,
+            "checkpoint_included": result.checkpoint is not None,
+            "estimated_tokens": result.estimated_tokens,
+            "available_tokens": result.available_tokens,
+            "current_message_fits": result.current_message_fits,
+            "budget_exceeded": result.budget_exceeded,
+        },
+    )
+    return result
