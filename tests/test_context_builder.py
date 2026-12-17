@@ -122,7 +122,7 @@ class ContextBuilderTests(unittest.TestCase):
             {"old-1", "old-2"},
         )
 
-    def test_checkpoint_omission_is_explicit_when_it_cannot_fit(self):
+    def test_checkpoint_omission_restores_source_messages(self):
         messages = (
             message(1, "old", "user", "old context"),
             message(2, "current", "user", "now"),
@@ -135,15 +135,12 @@ class ContextBuilderTests(unittest.TestCase):
             created_at=datetime.now(timezone.utc),
             validated=True,
         )
-        budget = len("user: now\n")
-        result = build_context(
-            self.request(messages, "current", budget, checkpoint=checkpoint),
-            self.counter,
-        )
-
+        budget = len("user: now\\n")
+        result = build_context(self.request(messages, "current", budget, checkpoint=checkpoint), self.counter)
         self.assertIsNone(result.checkpoint)
-        self.assertEqual(result.excluded[0].reason, "checkpoint_omitted_to_fit_budget")
-
+        self.assertEqual([m.message_id for m in result.messages], ["old", "current"])
+        self.assertEqual(result.excluded, ())
+        self.assertTrue(result.budget_exceeded)
     def test_rejects_checkpoint_from_another_conversation(self):
         current = message(3, "current", "user", "now")
         checkpoint = Checkpoint(
