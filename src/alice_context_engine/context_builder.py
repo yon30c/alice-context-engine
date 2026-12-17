@@ -47,10 +47,17 @@ def _message_units(messages: Sequence[Message]) -> list[_MessageUnit]:
     request_owner: dict[str, int] = {}
     call_owner: dict[str, int] = {}
     previous_unkeyed_tool: int | None = None
+    previous_unkeyed_user: int | None = None
     for index, message in enumerate(ordered):
         if message.request_id is not None:
             previous = request_owner.setdefault(message.request_id, index)
             union(index, previous)
+        elif message.role == "user":
+            previous_unkeyed_user = index
+        elif previous_unkeyed_user is not None:
+            # Without request IDs, keep the user turn and its following
+            # assistant/tool events together until the next user message.
+            union(index, previous_unkeyed_user)
 
         call_ids = set(message.tool_call_ids)
         if message.tool_call_id is not None:
