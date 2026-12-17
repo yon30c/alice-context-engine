@@ -9,7 +9,7 @@ from collections.abc import Sequence
 from .contracts import Message, MessageRange
 
 
-_MESSAGE_REFERENCE = re.compile(r"\(source:([^()]+)\)")
+_MESSAGE_REFERENCE = re.compile(r"\(source:([^()<>\s]+)\)")
 _ANY_MESSAGE_ID = re.compile(r"(?<![\w-])(?:m[-_][A-Za-z0-9_-]+|m\d+)(?![\w-])")
 _SEQUENCE_REFERENCE = re.compile(r"\[seq:(\d+)\]", re.IGNORECASE)
 
