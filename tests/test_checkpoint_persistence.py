@@ -176,5 +176,32 @@ class CheckpointPersistenceTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(store.calls, [])
 
 
+    async def test_persistence_metrics_are_logged_without_checkpoint_content(self):
+        private_content = "private-checkpoint-text-321"
+        checkpoint = Checkpoint(
+            checkpoint_id="metric-test",
+            covered_range=MessageRange("conversation-1", 1, 2),
+            content=private_content,
+            format_version=1,
+            created_at=datetime.now(timezone.utc),
+            validated=True,
+        )
+        store = FakeCheckpointStore()
+        with self.assertLogs("alice_context_engine.checkpointing", level="INFO") as captured:
+            saved = await persist_checkpoint(
+                checkpoint,
+                checkpoint.covered_range,
+                (make_message(1), make_message(2)),
+                store,
+            )
+
+        self.assertTrue(saved)
+        log_output = " ".join(captured.output)
+        self.assertIn("checkpoint_persistence_completed", log_output)
+        self.assertIn("duration_ms", log_output)
+        self.assertIn("message_count", log_output)
+        self.assertNotIn(private_content, log_output)
+
+
 if __name__ == "__main__":
     unittest.main()
