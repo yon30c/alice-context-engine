@@ -462,18 +462,16 @@ class CheckpointPlanningTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "exactly cover"):
             validate_checkpoint(checkpoint, checkpoint.covered_range, (self.messages[0],))
 
-    def test_rejects_checkpoint_with_unvalidated_flag(self):
-        checkpoint = Checkpoint(
-            checkpoint_id="unchecked",
-            covered_range=MessageRange("conversation-1", 1, 1),
-            content="summary",
-            format_version=1,
-            created_at=datetime.now(timezone.utc),
-            validated=True,
-        )
-        object.__setattr__(checkpoint, "validated", False)
-        with self.assertRaisesRegex(ValueError, "not validated"):
-            validate_checkpoint(checkpoint, checkpoint.covered_range, self.messages[:1])
+    def test_checkpoint_contract_rejects_unvalidated_checkpoint(self):
+        with self.assertRaisesRegex(ValueError, "only validated checkpoints"):
+            Checkpoint(
+                checkpoint_id="unchecked",
+                covered_range=MessageRange("conversation-1", 1, 1),
+                content="summary",
+                format_version=1,
+                created_at=datetime.now(timezone.utc),
+                validated=False,
+            )
 
 
 if __name__ == "__main__":
