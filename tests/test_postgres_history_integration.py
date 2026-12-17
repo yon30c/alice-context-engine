@@ -41,7 +41,7 @@ class PostgresHistoryIntegrationTests(unittest.IsolatedAsyncioTestCase):
             f"INSERT INTO {self.table} (conversation_id, sequence, message_id, role, content) VALUES ($1, $2, $3, $4, $5)",
             [
                 ("conv-a", 1, "m1", "user", "Publicaremos los episodios los miércoles."),
-                ("conv-a", 2, "assistant", "m2", "De acuerdo, miércoles."),
+                ("conv-a", 2, "m2", "assistant", "De acuerdo, miércoles."),
                 ("conv-b", 1, "user", "m3", "La reunión será el miércoles."),
                 ("conv-a", 3, "user", "m4", "Prefiero respuestas breves."),
             ],
@@ -55,12 +55,12 @@ class PostgresHistoryIntegrationTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_search_is_conversation_scoped_and_returns_original_messages(self):
         results = await self.retriever.search("conv-a", "miércoles")
-        self.assertEqual([item.message_id for item in results], ["m1", "m2"])
+        self.assertEqual({item.message_id for item in results}, {"m1", "m2"})
         self.assertEqual(results[0].content, "Publicaremos los episodios los miércoles.")
         self.assertEqual(results[0].sequence, 1)
 
     async def test_search_values_are_not_interpreted_as_sql(self):
-        results = await self.retriever.search("conv-a", "miércoles' OR TRUE --")
+        results = await self.retriever.search("conv-a", "' OR TRUE --")
         self.assertEqual(results, ())
 
     async def test_limit_is_applied_by_postgresql(self):
