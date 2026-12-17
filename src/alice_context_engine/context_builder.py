@@ -264,6 +264,10 @@ def build_context(
         selected_checkpoint = None
         # Without the checkpoint, its source messages must be restored.
         excluded = [item for item in excluded if item.reason != "represented_by_checkpoint"]
+        # Discard pruning decisions made against the checkpoint-backed view.
+        # The source transcript is authoritative and must be evaluated afresh.
+        transcript_ids = {item.message_id for item in messages}
+        excluded = [item for item in excluded if item.message_id not in transcript_ids]
         selected_units = _message_units(messages)
         first_user = next((item for item in messages if item.role == "user"), None)
         protected_ids = {current.message_id}
@@ -273,13 +277,36 @@ def build_context(
             id(unit) for unit in selected_units
             if any(item.message_id in protected_ids for item in unit.messages)
         }
+
+        # Reapply the complete normal policy: tool traces first, then older
+        # complete turns. Never split a unit or remove the anchor/current turn.
         for unit in selected_units:
             if total_cost() <= available:
                 break
             if id(unit) not in protected_units and unit.tool_only:
                 selected_units.remove(unit)
                 for message in unit.messages:
-                    excluded.append(ExcludedMessage(message.message_id, message.sequence, "old_tool_trace_pruned_to_fit_budget"))
+                    excluded.append(
+                        ExcludedMessage(
+                            message.message_id,
+                            message.sequence,
+                            "old_tool_trace_pruned_to_fit_budget",
+                        )
+                    )
+
+        for unit in selected_units:
+            if total_cost() <= available:
+                break
+            if id(unit) not in protected_units:
+                selected_units.remove(unit)
+                for message in unit.messages:
+                    excluded.append(
+                        ExcludedMessage(
+                            message.message_id,
+                            message.sequence,
+                            "older_turn_omitted_to_fit_budget",
+                        )
+                    )
 
     selected_messages = tuple(
         sorted(
