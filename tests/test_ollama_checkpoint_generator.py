@@ -1,0 +1,97 @@
+import json
+import unittest
+from datetime import datetime, timezone
+from unittest.mock import patch
+
+from alice_context_engine import Message, MessageRange
+from alice_context_engine.adapters.ollama import (
+    OllamaCheckpointGenerator,
+    OllamaGenerationError,
+)
+
+
+def source():
+    return [Message(
+        conversation_id="conv-1",
+        sequence=0,
+        message_id="m-0",
+        role="user",
+        content="Alice debe conservar esta decisión.",
+        created_at=datetime(2026, 1, 1, tzinfo=timezone.utc),
+    )]
+
+
+class OllamaCheckpointGeneratorTests(unittest.IsolatedAsyncioTestCase):
+    async def test_returns_nonempty_generated_checkpoint(self):
+        generator = OllamaCheckpointGenerator(model="test-model")
+        response = {"message": {"content": "Decisión conservada [0]."}, "done_reason": "stop"}
+        with patch.object(generator, "_post_chat", return_value=response) as call:
+            result = await generator.generate(MessageRange("conv-1", 0, 0), source())
+
+        self.assertEqual(result, "Decisión conservada [0].")
+        self.assertEqual(call.call_count, 1)
+        payload = call.call_args.args[0]
+        self.assertEqual(payload["model"], "test-model")
+        self.assertFalse(payload["stream"])
+        self.assertEqual(payload["options"]["num_predict"], 2048)
+
+    async def test_rejects_prompt_over_limit_without_network(self):
+        generator = OllamaCheckpointGenerator(model="test-model", max_prompt_chars=10)
+        with patch.object(generator, "_post_chat") as call:
+            with self.assertRaises(OllamaGenerationError) as raised:
+                await generator.generate(MessageRange("conv-1", 0, 0), source())
+        self.assertEqual(raised.exception.category, "input_limit")
+        call.assert_not_called()
+
+    async def test_rejects_output_token_limit(self):
+        generator = OllamaCheckpointGenerator(model="test-model", retries=0)
+        with patch.object(
+            generator,
+            "_post_chat",
+            return_value={"message": {"content": "partial"}, "done_reason": "length"},
+        ):
+            with self.assertRaises(OllamaGenerationError) as raised:
+                await generator.generate(MessageRange("conv-1", 0, 0), source())
+        self.assertEqual(raised.exception.category, "output_limit")
+
+    async def test_rejects_empty_output(self):
+        generator = OllamaCheckpointGenerator(model="test-model", retries=0)
+        with patch.object(
+            generator, "_post_chat", return_value={"message": {"content": "  "}}
+        ):
+            with self.assertRaises(OllamaGenerationError) as raised:
+                await generator.generate(MessageRange("conv-1", 0, 0), source())
+        self.assertEqual(raised.exception.category, "invalid_output")
+
+    async def test_retries_transient_failure_once(self):
+        generator = OllamaCheckpointGenerator(model="test-model", retries=1)
+        response = {"message": {"content": "Correcto."}, "done_reason": "stop"}
+        with patch.object(
+            generator,
+            "_post_chat",
+            side_effect=[OllamaGenerationError("transient", "temporary", attempts=1), response],
+        ) as call:
+            result = await generator.generate(MessageRange("conv-1", 0, 0), source())
+        self.assertEqual(result, "Correcto.")
+        self.assertEqual(call.call_count, 2)
+
+    async def test_does_not_retry_permanent_failure(self):
+        generator = OllamaCheckpointGenerator(model="test-model", retries=3)
+        with patch.object(
+            generator,
+            "_post_chat",
+            side_effect=OllamaGenerationError("permanent", "bad request", attempts=1),
+        ) as call:
+            with self.assertRaises(OllamaGenerationError):
+                await generator.generate(MessageRange("conv-1", 0, 0), source())
+        self.assertEqual(call.call_count, 1)
+
+    async def test_constructor_rejects_invalid_limits(self):
+        with self.assertRaises(ValueError):
+            OllamaCheckpointGenerator(model="test-model", timeout_seconds=0)
+        with self.assertRaises(ValueError):
+            OllamaCheckpointGenerator(model="test-model", retries=-1)
+
+
+if __name__ == "__main__":
+    unittest.main()
