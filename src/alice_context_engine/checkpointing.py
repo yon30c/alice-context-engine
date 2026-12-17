@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 import logging
+import re
 import time
 
 from .contracts import Checkpoint, Message, MessageRange
@@ -100,8 +101,7 @@ def validate_checkpoint(
 
     inherited_source_ids = ()
     if previous_checkpoint is not None:
-        import re
-        inherited_source_ids = tuple(re.findall(r"\\(source:([^()< >\\s]+)\\)", previous_checkpoint.content))
+        inherited_source_ids = tuple(re.findall(r"\(source:([^()<>\\s]+)\)", previous_checkpoint.content))
     content_validation = validate_checkpoint_content(
         checkpoint.content, expected_range, ordered, inherited_source_ids
     )
