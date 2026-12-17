@@ -72,7 +72,20 @@ Un checkpoint no sustituye ni modifica los mensajes originales. Un checkpoint po
 
 El motor prepara una vista técnica. No decide qué información es importante para Alice ni impide que Alice solicite más historial.
 
-## 5. Interfaces externas
+## 5. Planificación y validación de checkpoints
+
+La planificación recibe únicamente los mensajes originales posteriores al último checkpoint válido.
+
+- Si no existe checkpoint, comienza en el mensaje pendiente más antiguo disponible.
+- Si existe checkpoint, el primer mensaje pendiente debe ser exactamente la secuencia siguiente a su cobertura.
+- Los mensajes del lote deben pertenecer a la misma conversación y formar una secuencia contigua, sin IDs ni secuencias duplicadas.
+- El tamaño máximo del lote limita cuántos mensajes se procesan; nunca permite saltar mensajes.
+- No se filtran requests por estado: completados, fallidos, pendientes e incompletos conservan su posición.
+- La validación estructural exige que el checkpoint cubra exactamente el rango solicitado y que los mensajes fuente correspondan a todas las secuencias de ese rango.
+
+Esta validación estructural no demuestra por sí sola la fidelidad semántica del texto generado. Esa responsabilidad pertenece a la validación de la salida del pipeline de compresión.
+
+## 6. Interfaces externas
 
 El núcleo define interfaces pequeñas, sin implementaciones de infraestructura:
 
@@ -84,7 +97,7 @@ El núcleo define interfaces pequeñas, sin implementaciones de infraestructura:
 
 Los adaptadores concretos se implementarán después. El core no importa clientes PostgreSQL, Ollama, Mem0 ni módulos internos de Alice.
 
-## 6. Procedencia y confianza
+## 7. Procedencia y confianza
 
 La procedencia original debe conservarse siempre que esté disponible. Cuando una compresión necesite clasificar afirmaciones, utilizará etiquetas explícitas como:
 
@@ -97,7 +110,7 @@ La procedencia original debe conservarse siempre que esté disponible. Cuando un
 
 Estas etiquetas describen el respaldo disponible en la fuente; no son juicios autónomos del motor. En particular, una afirmación del asistente no confirma por sí sola que una herramienta haya completado una acción.
 
-## 7. Límites de responsabilidad
+## 8. Límites de responsabilidad
 
 El Context Engine:
 
@@ -117,7 +130,7 @@ Alice:
 
 El motor no impone un techo a la capacidad de Alice para consultar el historial original. El presupuesto limita una composición concreta de contexto, no el acceso lógico de Alice a la información.
 
-## 8. Reglas invariantes
+## 9. Reglas invariantes
 
 1. Ningún contrato permite modificar o borrar el transcript.
 2. Las secuencias de un rango son inclusivas.
