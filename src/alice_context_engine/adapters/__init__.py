@@ -1,5 +1,10 @@
 """Infrastructure adapters kept outside the context-engine core."""
 
 from .postgres import PostgresCheckpointStore
+from .ollama import OllamaCheckpointGenerator, OllamaGenerationError
 
-__all__ = ["PostgresCheckpointStore"]
+__all__ = [
+    "OllamaCheckpointGenerator",
+    "OllamaGenerationError",
+    "PostgresCheckpointStore",
+]
