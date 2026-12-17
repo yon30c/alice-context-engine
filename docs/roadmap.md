@@ -157,5 +157,6 @@ No implementaremos todas las fases a la vez:
 
 - Fase 0: contratos neutrales y puertos mínimos implementados.
 - Fase 1: completada y verificada en Debian (`greed`): 17 pruebas unitarias superadas, instalación editable correcta y compilación correcta.
-- Fases 2–6: pendientes.
+- Fase 2: planificador determinista de rangos contiguos y validador estructural de cobertura implementados en el core; pendientes de ejecución local y de completar la persistencia atómica.
+- Fases 3–6: pendientes.
 - Integración con el repositorio principal Alice: aplazada expresamente.
