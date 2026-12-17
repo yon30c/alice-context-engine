@@ -46,7 +46,7 @@ Construir un componente pequeño, fiable y comprobable de forma independiente qu
 ## Flujo conceptual
 
 1. Recibir el historial y la petición actual.
-2. Construir una vista de contexto dentro del presupuesto.
+2. Construir una vista de contexto dentro del presupuesto; el contador de tokens se inyecta mediante una interfaz para usar después un tokenizer compatible con el modelo.
 3. Conservar completos el mensaje actual y los turnos recientes seleccionados.
 4. Incorporar un checkpoint válido y recuperación histórica solo si aportan información útil.
 5. Si hace falta liberar espacio, podar resultados antiguos de herramientas de forma determinista.
@@ -81,4 +81,4 @@ El motor estará listo para integrarse cuando pueda demostrar que:
 
 ## Estado
 
-Fase 0 en curso: contratos documentados y primeros modelos neutrales implementados. Sin conexión a servicios externos ni integración con Alice.
+Fase 0: contratos y puertos mínimos implementados. Fase 1: primer constructor determinista de contexto y pruebas unitarias añadidos. Aún sin conexión a servicios externos ni integración con Alice.
