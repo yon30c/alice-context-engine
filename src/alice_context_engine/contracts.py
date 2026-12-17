@@ -131,6 +131,7 @@ class ContextResult:
     available_tokens: int
     excluded: tuple[ExcludedMessage, ...] = ()
     current_message_fits: bool = True
+    budget_exceeded: bool = False
 
     def __post_init__(self) -> None:
         if self.estimated_tokens < 0:
