@@ -154,6 +154,6 @@ No implementaremos todas las fases a la vez:
 
 ## Estado
 
-- Fase 0: documentación inicial creada; contratos pendientes de implementación.
+- Fase 0: contratos documentados y primeros modelos neutrales implementados; interfaces externas pendientes de cerrar.
 - Fases 1–6: pendientes.
 - Integración con el repositorio principal Alice: aplazada expresamente.
