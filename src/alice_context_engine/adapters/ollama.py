@@ -1,0 +1,137 @@
+"""Ollama implementation of the checkpoint-generation port using the stdlib."""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import urllib.error
+import urllib.request
+from collections.abc import Sequence
+from typing import Any
+
+from ..contracts import Checkpoint, Message, MessageRange
+from ..prompts import build_checkpoint_prompt
+
+
+class OllamaGenerationError(RuntimeError):
+    """A bounded Ollama generation failure with a machine-readable category."""
+
+    def __init__(self, category: str, message: str, *, attempts: int) -> None:
+        super().__init__(message)
+        self.category = category
+        self.attempts = attempts
+
+
+class OllamaCheckpointGenerator:
+    """Generate checkpoint proposals through Ollama's /api/chat endpoint.
+
+    Uses urllib in a worker thread, so the core has no HTTP-client dependency.
+    Retries only transient transport/server failures and never logs prompt data.
+    """
+
+    def __init__(
+        self,
+        *,
+        base_url: str = "http://127.0.0.1:11434",
+        model: str,
+        timeout_seconds: float = 120.0,
+        max_output_tokens: int = 2048,
+        max_prompt_chars: int = 120_000,
+        retries: int = 1,
+    ) -> None:
+        if not model.strip():
+            raise ValueError("model must not be empty")
+        if timeout_seconds <= 0:
+            raise ValueError("timeout_seconds must be positive")
+        if max_output_tokens < 1 or max_prompt_chars < 1:
+            raise ValueError("token and prompt limits must be positive")
+        if retries < 0:
+            raise ValueError("retries must be non-negative")
+        self._base_url = base_url.rstrip("/")
+        self._model = model
+        self._timeout = timeout_seconds
+        self._max_output_tokens = max_output_tokens
+        self._max_prompt_chars = max_prompt_chars
+        self._retries = retries
+
+    async def generate(
+        self,
+        message_range: MessageRange,
+        messages: Sequence[Message],
+        previous_checkpoint: Checkpoint | None = None,
+    ) -> str:
+        prompt = build_checkpoint_prompt(message_range, messages, previous_checkpoint)
+        if len(prompt) > self._max_prompt_chars:
+            raise OllamaGenerationError(
+                "input_limit",
+                "checkpoint prompt exceeds configured character limit",
+                attempts=0,
+            )
+
+        payload = {
+            "model": self._model,
+            "stream": False,
+            "messages": [{"role": "user", "content": prompt}],
+            "options": {"num_predict": self._max_output_tokens},
+        }
+
+        last_error: OllamaGenerationError | None = None
+        for attempt in range(1, self._retries + 2):
+            try:
+                result = await asyncio.to_thread(self._post_chat, payload)
+                content = result.get("message", {}).get("content", "")
+                if not isinstance(content, str) or not content.strip():
+                    raise OllamaGenerationError(
+                        "invalid_output",
+                        "Ollama returned an empty checkpoint",
+                        attempts=attempt,
+                    )
+                if result.get("done_reason") == "length":
+                    raise OllamaGenerationError(
+                        "output_limit",
+                        "Ollama stopped at the configured output-token limit",
+                        attempts=attempt,
+                    )
+                return content.strip()
+            except OllamaGenerationError as exc:
+                if exc.category not in {"transient", "timeout"}:
+                    raise
+                last_error = OllamaGenerationError(
+                    exc.category, str(exc), attempts=attempt
+                )
+                if attempt > self._retries:
+                    raise last_error from exc
+            except (TimeoutError, urllib.error.URLError) as exc:
+                category = "timeout" if isinstance(exc, TimeoutError) else "transient"
+                last_error = OllamaGenerationError(category, str(exc), attempts=attempt)
+                if attempt > self._retries:
+                    raise last_error from exc
+
+        assert last_error is not None
+        raise last_error
+
+    def _post_chat(self, payload: dict[str, Any]) -> dict[str, Any]:
+        request = urllib.request.Request(
+            f"{self._base_url}/api/chat",
+            data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(request, timeout=self._timeout) as response:
+                data = json.loads(response.read().decode("utf-8"))
+        except urllib.error.HTTPError as exc:
+            detail = exc.read(1024).decode("utf-8", errors="replace")
+            if exc.code >= 500:
+                raise OllamaGenerationError("transient", f"Ollama HTTP {exc.code}", attempts=1) from exc
+            raise OllamaGenerationError("permanent", f"Ollama HTTP {exc.code}: {detail}", attempts=1) from exc
+        except TimeoutError:
+            raise
+        except urllib.error.URLError:
+            raise
+        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+            raise OllamaGenerationError("invalid_output", "Ollama returned invalid JSON", attempts=1) from exc
+
+        if not isinstance(data, dict):
+            raise OllamaGenerationError("invalid_output", "Ollama response must be a JSON object", attempts=1)
+        return data
