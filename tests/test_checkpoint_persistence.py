@@ -154,6 +154,27 @@ class CheckpointPersistenceTests(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual(len(store.calls), 1)
 
+    async def test_rejects_checkpoint_with_unknown_source_reference_before_store(self):
+        checkpoint = Checkpoint(
+            checkpoint_id="new",
+            covered_range=MessageRange("conversation-1", 1, 2),
+            content="Decision (m999).",
+            format_version=1,
+            created_at=datetime.now(timezone.utc),
+            validated=True,
+        )
+        store = FakeCheckpointStore()
+
+        with self.assertRaisesRegex(ValueError, "unknown source message reference: m999"):
+            await persist_checkpoint(
+                checkpoint,
+                checkpoint.covered_range,
+                (make_message(1), make_message(2)),
+                store,
+            )
+
+        self.assertEqual(store.calls, [])
+
 
 if __name__ == "__main__":
     unittest.main()
