@@ -63,7 +63,7 @@ class PostgresHistoryRetriever:
 
     @staticmethod
     def _optional_column(value: str | None, alias: str, sql_type: str = "text") -> str:
-        return f'{_quote_identifier(value)} AS "{alias}"' if value else f'NULL AS "{alias}"'
+        return f'{_quote_identifier(value)}::{sql_type} AS "{alias}"' if value else f'NULL::{sql_type} AS "{alias}"'
 
     async def search(
         self,
@@ -92,9 +92,9 @@ class PostgresHistoryRetriever:
                 {c['role']}::text AS role,
                 COALESCE({c['content']}, '') AS content,
                 {c['created_at']},
-                {c['message_type']}::text AS message_type,
-                {c['request_id']}::text AS request_id,
-                {c['request_status']}::text AS request_status
+                {c['message_type']},
+                {c['request_id']},
+                {c['request_status']}
             FROM {self._table}, search_terms
             WHERE {c['conversation_id']} = $1
               AND to_tsvector('{self._config}', COALESCE({c['content']}, ''))
