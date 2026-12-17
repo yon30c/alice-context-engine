@@ -293,5 +293,24 @@ class ContextBuilderTests(unittest.TestCase):
         self.assertTrue(all(m.reason == "older_turn_omitted_to_fit_budget" for m in result.excluded))
         self.assertFalse(result.budget_exceeded)
 
+    def test_unkeyed_messages_are_pruned_as_complete_turns(self):
+        messages = (
+            message(1, "anchor", "user", "initial goal"),
+            message(2, "anchor-answer", "assistant", "initial answer", message_type="assistant_final"),
+            message(3, "old-user", "user", "old question"),
+            message(4, "old-answer", "assistant", "old answer", message_type="assistant_final"),
+            message(5, "recent-user", "user", "recent question"),
+            message(6, "recent-answer", "assistant", "recent answer", message_type="assistant_final"),
+            message(7, "current", "user", "now"),
+        )
+        budget = sum(len(f"{role}: {content}\\n") for role, content in (
+            ("user", "initial goal"), ("assistant", "initial answer"),
+            ("user", "recent question"), ("assistant", "recent answer"), ("user", "now"),
+        ))
+        result = build_context(self.request(messages, "current", budget), self.counter)
+        self.assertEqual([m.message_id for m in result.messages], ["anchor", "anchor-answer", "recent-user", "recent-answer", "current"])
+        self.assertEqual({m.message_id for m in result.excluded}, {"old-user", "old-answer"})
+
+
 if __name__ == "__main__":
     unittest.main()
