@@ -1,0 +1,145 @@
+from datetime import datetime, timezone
+import unittest
+
+from alice_context_engine import (
+    Checkpoint,
+    ContextRequest,
+    Message,
+    MessageRange,
+    build_context,
+)
+
+
+class LengthCounter:
+    """Predictable test counter; production adapters provide a real tokenizer."""
+
+    def count_text(self, text: str) -> int:
+        return len(text)
+
+
+def message(
+    sequence: int,
+    message_id: str,
+    role: str,
+    content: str,
+    request_id: str | None = None,
+    **kwargs,
+) -> Message:
+    return Message(
+        conversation_id="conversation-1",
+        sequence=sequence,
+        message_id=message_id,
+        role=role,
+        content=content,
+        request_id=request_id,
+        **kwargs,
+    )
+
+
+class ContextBuilderTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.counter = LengthCounter()
+
+    def request(self, messages, current_id, budget, **kwargs) -> ContextRequest:
+        return ContextRequest(
+            conversation_id="conversation-1",
+            current_message_id=current_id,
+            messages=tuple(messages),
+            token_budget=budget,
+            **kwargs,
+        )
+
+    def test_keeps_user_and_final_messages_even_when_budget_is_exceeded(self):
+        messages = (
+            message(1, "u1", "user", "old question", "r1"),
+            message(2, "a1", "assistant", "old answer", "r1", message_type="assistant_final"),
+            message(3, "u2", "user", "current question", "r2"),
+        )
+        result = build_context(self.request(messages, "u2", 5), self.counter)
+
+        self.assertEqual([item.message_id for item in result.messages], ["u1", "a1", "u2"])
+        self.assertTrue(result.budget_exceeded)
+        self.assertTrue(result.current_message_fits is False)
+
+    def test_prunes_an_entire_old_tool_only_request_group(self):
+        messages = (
+            message(1, "tool-call", "tool", "old tool output one", "tool-request"),
+            message(2, "tool-result", "tool", "old tool output two", "tool-request"),
+            message(3, "user", "user", "new question", "new-request"),
+        )
+        current_cost = len("user: new question\n")
+        result = build_context(
+            self.request(messages, "user", current_cost),
+            self.counter,
+        )
+
+        self.assertEqual([item.message_id for item in result.messages], ["user"])
+        self.assertEqual(
+            {item.message_id for item in result.excluded},
+            {"tool-call", "tool-result"},
+        )
+        self.assertTrue(
+            all(item.reason == "old_tool_trace_pruned_to_fit_budget" for item in result.excluded)
+        )
+
+    def test_checkpoint_covers_only_its_declared_range(self):
+        messages = (
+            message(1, "old-1", "user", "first"),
+            message(2, "old-2", "assistant", "second"),
+            message(3, "current", "user", "now"),
+        )
+        checkpoint = Checkpoint(
+            checkpoint_id="cp-1",
+            covered_range=MessageRange("conversation-1", 1, 2),
+            content="prior conversation checkpoint",
+            format_version=1,
+            created_at=datetime.now(timezone.utc),
+            validated=True,
+        )
+        result = build_context(
+            self.request(messages, "current", 500, checkpoint=checkpoint),
+            self.counter,
+        )
+
+        self.assertEqual([item.message_id for item in result.messages], ["current"])
+        self.assertIs(result.checkpoint, checkpoint)
+        self.assertEqual(
+            {item.message_id for item in result.excluded},
+            {"old-1", "old-2"},
+        )
+
+    def test_current_message_is_never_truncated_or_removed(self):
+        current = message(1, "current", "user", "a very long current message")
+        result = build_context(
+            self.request((current,), "current", 2),
+            self.counter,
+        )
+
+        self.assertEqual(result.messages, (current,))
+        self.assertFalse(result.current_message_fits)
+        self.assertTrue(result.budget_exceeded)
+
+    def test_recovered_history_is_dropped_before_original_user_messages(self):
+        current = message(1, "current", "user", "now")
+        recovered = message(0, "recovered", "user", "old retrieved detail")
+        budget = len("user: now\n")
+        result = build_context(
+            self.request((current,), "current", budget, recovered_messages=(recovered,)),
+            self.counter,
+        )
+
+        self.assertEqual(result.messages, (current,))
+        self.assertEqual(result.recovered_messages, ())
+        self.assertEqual(result.excluded[0].reason, "recovered_fragment_omitted_to_fit_budget")
+
+    def test_rejects_duplicate_sequence_numbers(self):
+        messages = (
+            message(1, "one", "user", "one"),
+            message(1, "two", "assistant", "two"),
+        )
+        with self.assertRaisesRegex(ValueError, "duplicate sequence"):
+            build_context(self.request(messages, "one", 100), self.counter)
+
+
+if __name__ == "__main__":
+    unittest.main()
