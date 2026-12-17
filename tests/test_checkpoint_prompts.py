@@ -43,6 +43,9 @@ class CheckpointPromptTests(unittest.TestCase):
         self.assertIn("Return structured JSON only", prompt)
         self.assertIn('"claims"', prompt)
         self.assertIn("the engine will add citations", prompt)
+        self.assertIn("Message IDs belong exclusively in the sources arrays", prompt)
+        self.assertIn("never preserve the small talk as a separate claim", prompt)
+        self.assertIn("Prefer a small number of consolidated claims", prompt)
         self.assertIn("Omit empty sections", prompt)
 
     def test_prompt_orders_messages_by_sequence(self):
