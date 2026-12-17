@@ -52,6 +52,7 @@ def _message_units(messages: Sequence[Message]) -> list[_MessageUnit]:
         if message.request_id is not None:
             previous = request_owner.setdefault(message.request_id, index)
             union(index, previous)
+            previous_unkeyed_user = None
         elif message.role == "user":
             previous_unkeyed_user = index
         elif previous_unkeyed_user is not None:
