@@ -95,6 +95,47 @@ class OllamaCheckpointGeneratorTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result, "Correcto.")
         self.assertEqual(call.call_count, 2)
 
+    async def test_stops_after_configured_transient_retries(self):
+        generator = OllamaCheckpointGenerator(model="test-model", retries=2)
+        with patch.object(
+            generator,
+            "_post_chat",
+            side_effect=OllamaGenerationError("transient", "server unavailable", attempts=1),
+        ) as call:
+            with self.assertRaises(OllamaGenerationError) as raised:
+                await generator.generate(MessageRange("conv-1", 0, 0), source())
+
+        self.assertEqual(call.call_count, 3)
+        self.assertEqual(raised.exception.category, "transient")
+        self.assertEqual(raised.exception.attempts, 3)
+
+    async def test_retries_timeout_and_reports_final_attempt_count(self):
+        generator = OllamaCheckpointGenerator(model="test-model", retries=1)
+        with patch.object(
+            generator,
+            "_post_chat",
+            side_effect=TimeoutError("request timed out"),
+        ) as call:
+            with self.assertRaises(OllamaGenerationError) as raised:
+                await generator.generate(MessageRange("conv-1", 0, 0), source())
+
+        self.assertEqual(call.call_count, 2)
+        self.assertEqual(raised.exception.category, "timeout")
+        self.assertEqual(raised.exception.attempts, 2)
+
+    async def test_does_not_retry_invalid_output(self):
+        generator = OllamaCheckpointGenerator(model="test-model", retries=3)
+        with patch.object(
+            generator,
+            "_post_chat",
+            return_value={"message": {"content": ""}},
+        ) as call:
+            with self.assertRaises(OllamaGenerationError) as raised:
+                await generator.generate(MessageRange("conv-1", 0, 0), source())
+
+        self.assertEqual(raised.exception.category, "invalid_output")
+        self.assertEqual(call.call_count, 1)
+
     async def test_does_not_retry_permanent_failure(self):
         generator = OllamaCheckpointGenerator(model="test-model", retries=3)
         with patch.object(
