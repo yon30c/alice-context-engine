@@ -6,6 +6,7 @@ from collections.abc import Sequence
 
 from .contracts import Checkpoint, Message, MessageRange
 from .ports import CheckpointStore
+from .validation import validate_checkpoint_content
 
 
 def _validate_source_messages(messages: Sequence[Message]) -> tuple[Message, ...]:
@@ -89,6 +90,13 @@ def validate_checkpoint(
         raise ValueError("source messages belong to a different conversation")
     if actual_sequences != expected_sequences:
         raise ValueError("source messages must exactly cover the checkpoint range")
+
+    content_validation = validate_checkpoint_content(
+        checkpoint.content, expected_range, ordered
+    )
+    if not content_validation.valid:
+        details = "; ".join(content_validation.errors)
+        raise ValueError(f"checkpoint content validation failed: {details}")
 
 
 async def persist_checkpoint(
