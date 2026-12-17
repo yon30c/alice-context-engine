@@ -17,7 +17,7 @@ from ..prompts import build_checkpoint_prompt
 
 
 _logger = logging.getLogger(__name__)
-_MESSAGE_ID_IN_TEXT = re.compile(r"(?<![\\w-])(?:m[-_][A-Za-z0-9_-]+|m\\d+)(?![\\w-])")
+_MESSAGE_ID_IN_TEXT = re.compile(r"(?<![\w-])(?:m[-_][A-Za-z0-9_-]+|m\d+)(?![\w-])")
 
 
 def _render_structured_checkpoint(
