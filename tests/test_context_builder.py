@@ -375,9 +375,10 @@ class ContextBuilderTests(unittest.TestCase):
             )
 
         self.assertEqual(result.estimated_tokens, len(f"user: {private_text}\n"))
-        self.assertIn("context_composition_completed", captured.output[0])
-        self.assertIn("selected_message_count", captured.output[0])
-        self.assertNotIn(private_text, captured.output[0])
+        record = captured.records[0]
+        self.assertEqual(record.getMessage(), "context_composition_completed")
+        self.assertEqual(record.selected_message_count, 1)
+        self.assertNotIn(private_text, record.getMessage())
 
 
 class CheckpointPlanningTests(unittest.TestCase):
