@@ -154,5 +154,31 @@ class OllamaCheckpointGeneratorTests(unittest.IsolatedAsyncioTestCase):
             OllamaCheckpointGenerator(model="test-model", retries=-1)
 
 
+    async def test_generation_metrics_are_logged_without_prompt_or_output(self):
+        private_prompt = "private-source-content-456"
+        private_output = "private-checkpoint-content-789"
+        generator = OllamaCheckpointGenerator(model="test-model", retries=0)
+        response = {"message": {"content": private_output}, "done_reason": "stop"}
+        with patch.object(generator, "_post_chat", return_value=response):
+            with self.assertLogs("alice_context_engine.adapters.ollama", level="INFO") as captured:
+                await generator.generate(
+                    MessageRange("conv-1", 0, 0),
+                    [Message(
+                        conversation_id="conv-1",
+                        sequence=0,
+                        message_id="m-0",
+                        role="user",
+                        content=private_prompt,
+                    )],
+                )
+
+        log_output = " ".join(captured.output)
+        self.assertIn("checkpoint_generation_succeeded", log_output)
+        self.assertIn("duration_ms", log_output)
+        self.assertIn("prompt_chars", log_output)
+        self.assertNotIn(private_prompt, log_output)
+        self.assertNotIn(private_output, log_output)
+
+
 if __name__ == "__main__":
     unittest.main()
