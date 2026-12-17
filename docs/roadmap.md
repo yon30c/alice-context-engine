@@ -156,6 +156,6 @@ No implementaremos todas las fases a la vez:
 ## Estado
 
 - Fase 0: contratos neutrales y puertos mínimos implementados.
-- Fase 1: selección determinista de turnos, poda segura de trazas y fallback de checkpoint implementados; pruebas añadidas, pendientes de ejecución local.
+- Fase 1: completada y verificada en Debian (`greed`): 17 pruebas unitarias superadas, instalación editable correcta y compilación correcta.
 - Fases 2–6: pendientes.
 - Integración con el repositorio principal Alice: aplazada expresamente.
