@@ -144,6 +144,38 @@ class ContextBuilderTests(unittest.TestCase):
         self.assertIsNone(result.checkpoint)
         self.assertEqual(result.excluded[0].reason, "checkpoint_omitted_to_fit_budget")
 
+    def test_rejects_checkpoint_from_another_conversation(self):
+        current = message(3, "current", "user", "now")
+        checkpoint = Checkpoint(
+            checkpoint_id="foreign",
+            covered_range=MessageRange("another-conversation", 1, 2),
+            content="foreign checkpoint",
+            format_version=1,
+            created_at=datetime.now(timezone.utc),
+            validated=True,
+        )
+        with self.assertRaisesRegex(ValueError, "different conversation"):
+            build_context(
+                self.request((current,), "current", 100, checkpoint=checkpoint),
+                self.counter,
+            )
+
+    def test_rejects_checkpoint_that_covers_current_message(self):
+        current = message(2, "current", "user", "now")
+        checkpoint = Checkpoint(
+            checkpoint_id="overlap",
+            covered_range=MessageRange("conversation-1", 1, 2),
+            content="checkpoint overlaps current",
+            format_version=1,
+            created_at=datetime.now(timezone.utc),
+            validated=True,
+        )
+        with self.assertRaisesRegex(ValueError, "must not cover the current"):
+            build_context(
+                self.request((current,), "current", 100, checkpoint=checkpoint),
+                self.counter,
+            )
+
     def test_current_message_is_never_truncated_or_removed(self):
         current = message(1, "current", "user", "a very long current message")
         result = build_context(
