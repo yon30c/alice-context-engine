@@ -9,7 +9,8 @@ from collections.abc import Sequence
 from .contracts import Message, MessageRange
 
 
-_MESSAGE_REFERENCE = re.compile(r"(?<![\\w-])(?:m[-_][A-Za-z0-9_-]+|m\\d+)(?![\\w-])")
+_MESSAGE_REFERENCE = re.compile(r"\\(source:([^()]+)\\)")
+_LEGACY_MESSAGE_REFERENCE = re.compile(r"(?<![\\w-])(?:m[-_][A-Za-z0-9_-]+|m\\d+)(?![\\w-])")
 _SEQUENCE_REFERENCE = re.compile(r"\\[seq:(\\d+)\\]", re.IGNORECASE)
 
 
@@ -57,7 +58,8 @@ def validate_checkpoint_content(
         errors.append("source messages contain duplicate message IDs")
 
     source_ids = {item.message_id for item in ordered}
-    for reference in _MESSAGE_REFERENCE.findall(content):
+    references = _MESSAGE_REFERENCE.findall(content) + _LEGACY_MESSAGE_REFERENCE.findall(content)
+    for reference in references:
         if reference not in source_ids:
             errors.append(f"unknown source message reference: {reference}")
 
@@ -66,7 +68,7 @@ def validate_checkpoint_content(
         if sequence not in expected_sequences:
             errors.append(f"source sequence reference is outside the range: {sequence}")
 
-    if not _MESSAGE_REFERENCE.search(content) and not _SEQUENCE_REFERENCE.search(content):
+    if not _MESSAGE_REFERENCE.search(content) and not _LEGACY_MESSAGE_REFERENCE.search(content) and not _SEQUENCE_REFERENCE.search(content):
         warnings.append("checkpoint contains no explicit source references")
 
     # Preserve order while avoiding duplicate findings.
