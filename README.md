@@ -92,4 +92,4 @@ El motor estará listo para integrarse cuando pueda demostrar que:
 
 ## Estado
 
-Fase 0: contratos y puertos mínimos implementados. Fase 1: completada y verificada en Debian. Fase 2: completada; 43 pruebas superadas en Debian, incluida concurrencia real contra PostgreSQL. Fase 3: constructor de prompts, adaptador Ollama, validación de procedencia y evaluador semántico con siete casos sintéticos implementados. 63 pruebas y compilación superadas en Debian; pendiente ejecutar la evaluación local y revisar manualmente el informe. El esquema `alice_context` es independiente del transcript de Alice. No hay integración con el repositorio principal.
+Fases 0–3: completadas y verificadas en Debian; la evaluación semántica de siete escenarios sintéticos fue revisada manualmente. Fase 4: en implementación; recuperador PostgreSQL FTS configurable que consulta la tabla de transcript existente y devuelve mensajes originales por relevancia. El esquema `alice_context` sigue siendo independiente del transcript de Alice. No hay integración con el repositorio principal.
