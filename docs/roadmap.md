@@ -160,6 +160,6 @@ No implementaremos todas las fases a la vez:
 - Fase 0: contratos neutrales y puertos mínimos implementados.
 - Fase 1: completada y verificada en Debian (`greed`): 17 pruebas unitarias superadas, instalación editable correcta y compilación correcta.
 - Fase 2: planificador, validador, coordinador y adaptador PostgreSQL transaccional implementados. El adaptador usa bloqueo de fila y compare-and-set, conserva checkpoints anteriores y actualiza la cabeza dentro de una transacción. 43 pruebas superadas en Debian, incluida la integración real contra PostgreSQL: concurrencia inicial, compare-and-set y avance secuencial verificados.
-- Fase 3: constructor de prompts, adaptador Ollama y filtro determinista de integridad del contenido implementados. El filtro valida contenido no vacío, cobertura exacta del lote y referencias explícitas a mensajes/secuencias; no pretende demostrar fidelidad semántica. 62 pruebas y compilación pendientes de ejecución en Debian. La revisión semántica asistida por modelo sigue pendiente de evaluación.
+- Fase 3: constructor de prompts, adaptador Ollama y filtro determinista de integridad del contenido implementados. El filtro valida contenido no vacío, cobertura exacta del lote y referencias explícitas a mensajes/secuencias; no pretende demostrar fidelidad semántica. 63 pruebas y compilación pendientes de ejecución en Debian. La revisión semántica asistida por modelo sigue pendiente de evaluación.
 - Fases 4–6: pendientes.
 - Integración con el repositorio principal Alice: aplazada expresamente.
