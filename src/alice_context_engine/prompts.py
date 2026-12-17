@@ -91,6 +91,6 @@ def build_checkpoint_prompt(
         f"{prior if prior is not None else '[none]'}\n\n"
         "Original transcript entries (JSON):\n"
         f"{json.dumps(source, ensure_ascii=False, separators=(',', ':'))}\n\n"
-        "Return only the updated checkpoint text. Do not claim coverage outside the "
+        "Return only the JSON object in the required shape. Do not claim coverage outside the "
         "new source range, and do not add commentary about your process."
     )
