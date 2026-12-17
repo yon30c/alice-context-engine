@@ -242,6 +242,27 @@ class ContextBuilderTests(unittest.TestCase):
                 self.counter,
             )
 
+    def test_tool_call_and_result_stay_together_across_request_ids(self):
+        messages = (
+            message(1, "call", "assistant", "call", "request-a", tool_call_ids=("shared-call",)),
+            message(2, "other", "user", "interleaved request", "request-b"),
+            message(3, "result", "tool", "result", "request-c", tool_call_id="shared-call"),
+            message(4, "current", "user", "now", "request-d"),
+        )
+        budget = len("user: interleaved request\\n") + len("user: now\\n")
+        result = build_context(
+            self.request(messages, "current", budget),
+            self.counter,
+        )
+        kept = {item.message_id for item in result.messages}
+        excluded = {item.message_id for item in result.excluded}
+        self.assertNotIn("call", kept)
+        self.assertNotIn("result", kept)
+        self.assertIn("call", excluded)
+        self.assertIn("result", excluded)
+        self.assertIn("other", kept)
+        self.assertIn("current", kept)
+
     def test_unkeyed_tool_call_and_result_are_pruned_as_one_unit(self):
         messages = (
             message(1, "call", "assistant", "call", tool_call_ids=("c1",)),
