@@ -118,7 +118,7 @@ def build_context(
     ):
         raise ValueError("checkpoint must not cover the current message")
 
-    excluded: list[ExcludedMessage] =
+    excluded: list[ExcludedMessage] = list()
     active = list(messages)
     if checkpoint:
         covered = checkpoint.covered_range
