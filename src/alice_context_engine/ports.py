@@ -57,7 +57,7 @@ class HistoryRetriever(Protocol):
         *,
         limit: int = 10,
     ) -> Sequence[Message]:
-        """Return matching original messages with their sequence and provenance."""
+        """Return original matching messages ordered by relevance, with provenance."""
         ...
 
 
