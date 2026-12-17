@@ -1,6 +1,7 @@
 """Independent context management core for Alice."""
 
 from .context_builder import build_context
+from .checkpointing import plan_checkpoint_range, validate_checkpoint
 from .ports import TokenCounter
 from .contracts import (
     Checkpoint,
@@ -20,4 +21,6 @@ __all__ = [
     "MessageRange",
     "TokenCounter",
     "build_context",
+    "plan_checkpoint_range",
+    "validate_checkpoint",
 ]
