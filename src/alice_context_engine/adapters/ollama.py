@@ -135,6 +135,19 @@ class OllamaCheckpointGenerator:
                 return output
             except OllamaGenerationError as exc:
                 if exc.category not in {"transient", "timeout"}:
+                    _logger.warning(
+                        "checkpoint_generation_failed",
+                        extra={
+                            "event": "checkpoint_generation_failed",
+                            "failure_category": exc.category,
+                            "attempts": attempt,
+                            "duration_ms": round((time.perf_counter() - started) * 1000, 2),
+                            "prompt_chars": prompt_chars,
+                            "message_count": len(messages),
+                            "range_start": message_range.start_sequence,
+                            "range_end": message_range.end_sequence,
+                        },
+                    )
                     raise
                 last_error = OllamaGenerationError(
                     exc.category, str(exc), attempts=attempt
@@ -158,6 +171,19 @@ class OllamaCheckpointGenerator:
                 category = "timeout" if isinstance(exc, TimeoutError) else "transient"
                 last_error = OllamaGenerationError(category, str(exc), attempts=attempt)
                 if attempt > self._retries:
+                    _logger.warning(
+                        "checkpoint_generation_failed",
+                        extra={
+                            "event": "checkpoint_generation_failed",
+                            "failure_category": last_error.category,
+                            "attempts": attempt,
+                            "duration_ms": round((time.perf_counter() - started) * 1000, 2),
+                            "prompt_chars": prompt_chars,
+                            "message_count": len(messages),
+                            "range_start": message_range.start_sequence,
+                            "range_end": message_range.end_sequence,
+                        },
+                    )
                     raise last_error from exc
 
         assert last_error is not None
