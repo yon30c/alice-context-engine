@@ -3,7 +3,7 @@ import unittest
 from datetime import datetime, timezone
 from unittest.mock import patch
 
-from alice_context_engine import Message, MessageRange
+from alice_context_engine import Checkpoint, Message, MessageRange
 from alice_context_engine.adapters.ollama import (
     OllamaCheckpointGenerator,
     OllamaGenerationError,
@@ -52,6 +52,32 @@ class OllamaCheckpointGeneratorTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(
             result,
             "Primera afirmación (source:m-0)\\nSegunda afirmación (source:m-0)",
+        )
+
+    async def test_preserves_verified_sources_from_previous_checkpoint(self):
+        generator = OllamaCheckpointGenerator(model="test-model", retries=0)
+        previous = Checkpoint(
+            checkpoint_id="cp-1",
+            covered_range=MessageRange("conv-1", 0, 0),
+            content="Preferencia anterior (source:m-0)",
+            format_version=1,
+            created_at=datetime(2026, 1, 1, tzinfo=timezone.utc),
+            validated=True,
+        )
+        current = [Message("conv-1", 1, "m-1", "user", "La preferencia sigue vigente.")]
+        response = {
+            "message": {
+                "content": '{"claims":[{"text":"Preferencia vigente","sources":["m-0","m-1"]}]}'
+            },
+            "done_reason": "stop",
+        }
+        with patch.object(generator, "_post_chat", return_value=response):
+            result = await generator.generate(
+                MessageRange("conv-1", 1, 1), current, previous
+            )
+        self.assertEqual(
+            result,
+            "Preferencia vigente (source:m-0) (source:m-1)",
         )
 
     async def test_rejects_unknown_structured_source_id(self):
