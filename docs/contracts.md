@@ -68,7 +68,7 @@ Un checkpoint no sustituye ni modifica los mensajes originales. Un checkpoint po
 - fragmentos recuperados incluidos;
 - estimación de tokens;
 - exclusiones con motivo explícito;
-- estado que indique si el mensaje actual cabe en el presupuesto.
+- estado que indique si el mensaje actual cabe en el presupuesto y si el resultado completo excede el presupuesto.
 
 El motor prepara una vista técnica. No decide qué información es importante para Alice ni impide que Alice solicite más historial.
 
