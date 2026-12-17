@@ -30,8 +30,9 @@ class PostgresCheckpointIntegrationTests(unittest.IsolatedAsyncioTestCase):
         self.conversation_id = f"integration-{uuid4()}"
 
     async def asyncTearDown(self):
-        if hasattr(self, "pool"):
-            await self.pool.close()
+        pool = getattr(self, "pool", None)
+        if pool is not None:
+            await pool.close()
 
     def make_checkpoint(self, checkpoint_id, start, end):
         from alice_context_engine import Checkpoint, MessageRange
@@ -63,7 +64,7 @@ class PostgresCheckpointIntegrationTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(recovered, checkpoint)
 
     async def test_failed_insert_does_not_advance_another_conversation_head(self):
-        first = self.make_checkpoint("shared-checkpoint-id", 0, 1)
+        first = self.make_checkpoint(f"shared-checkpoint-{uuid4()}", 0, 1)
         self.assertTrue(
             await self.store.save(first, expected_previous_checkpoint_id=None)
         )
