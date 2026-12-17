@@ -209,6 +209,12 @@ def build_context(
     # A checkpoint is a derived convenience, not a reason to lose live messages.
     if selected_checkpoint and total_cost() > available:
         selected_checkpoint = None
+        excluded = [
+            ExcludedMessage(item.message_id, item.sequence, "checkpoint_omitted_to_fit_budget")
+            if item.reason == "represented_by_checkpoint"
+            else item
+            for item in excluded
+        ]
 
     selected_messages = tuple(
         sorted(
