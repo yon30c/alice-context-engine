@@ -20,8 +20,8 @@ El modelo predeterminado es `alice-mimo-v2.6:latest`. Se puede cambiar con `--mo
 
 ## Qué comprueba
 
-Cada caso incluye criterios esperados para revisión humana: cambios de decisión, preferencias indirectas, contradicciones, acciones de herramientas no ejecutadas o fallidas, correcciones del usuario y separación de información importante frente a charla trivial.
+Cada caso incluye criterios esperados para revisión humana. La suite cubre cambios de decisión, preferencias indirectas y su evolución por contexto, contradicciones, acciones de herramientas no ejecutadas o fallidas, correcciones del usuario, compromisos con estados pendientes/completados y conversaciones largas con información importante mezclada con charla trivial.
 
-El script registra latencia, salida y hallazgos de `validate_checkpoint_content`. Esta validación solo comprueba contenido no vacío, cobertura y referencias de procedencia. **No determina si el checkpoint entendió correctamente la conversación.** Los criterios se dejan como lista de revisión manual para no fingir que una coincidencia de palabras es un evaluador semántico fiable.
+El script registra latencia, salida y hallazgos de `validate_checkpoint_content`. Esta validación solo comprueba contenido no vacío, cobertura y referencias de procedencia. **No determina si el checkpoint entendió correctamente la conversación.** Los criterios se dejan como lista de revisión manual para no fingir que una coincidencia de palabras es un evaluador semántico fiable. La evaluación debe comprobar especialmente que una intención o compromiso futuro no se convierta en una acción completada, que las correcciones explícitas prevalezcan y que las preferencias se conserven dentro de su ámbito.
 
 Los errores de generación se anotan por caso y la evaluación continúa con el siguiente. No se imprime ni registra contenido de conversaciones reales.
