@@ -51,16 +51,16 @@ class FakeConnection:
 
     async def fetchrow(self, query, *args):
         normalized = " ".join(query.split()).upper()
-        if "FROM ALICE_CONTEXT.CHECKPOINT_HEADS" in normalized:
-            return {"checkpoint_id": self.heads.get(args[0])}
+        if "JOIN ALICE_CONTEXT.CHECKPOINTS" in normalized:
+            checkpoint_id = self.heads.get(args[0])
+            return self.checkpoints.get(checkpoint_id) if checkpoint_id else None
         if "FROM ALICE_CONTEXT.CHECKPOINTS" in normalized and "END_SEQUENCE" in normalized:
             row = self.checkpoints.get(args[0])
             if row is None or row["conversation_id"] != args[1]:
                 return None
             return {"end_sequence": row["end_sequence"]}
-        if "JOIN ALICE_CONTEXT.CHECKPOINTS" in normalized:
-            checkpoint_id = self.heads.get(args[0])
-            return self.checkpoints.get(checkpoint_id) if checkpoint_id else None
+        if "FROM ALICE_CONTEXT.CHECKPOINT_HEADS" in normalized:
+            return {"checkpoint_id": self.heads.get(args[0])}
         raise AssertionError(f"Unexpected SQL: {normalized}")
 
 
