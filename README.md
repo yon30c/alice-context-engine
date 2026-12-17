@@ -49,7 +49,7 @@ Construir un componente pequeño, fiable y comprobable de forma independiente qu
 2. Construir una vista de contexto dentro del presupuesto; el contador de tokens se inyecta mediante una interfaz para usar después un tokenizer compatible con el modelo.
 3. Conservar completos el mensaje actual y los turnos recientes seleccionados.
 4. Incorporar un checkpoint válido y recuperación histórica solo si aportan información útil.
-5. Si hace falta liberar espacio, podar resultados antiguos de herramientas de forma determinista.
+5. Si hace falta liberar espacio, podar trazas antiguas de herramientas de forma determinista, manteniendo unidas las llamadas y sus resultados mediante sus identificadores.
 6. Si aún hace falta, generar y validar un checkpoint incremental.
 7. Persistirlo únicamente si es válido; si falla, usar el último estado válido y continuar.
 
