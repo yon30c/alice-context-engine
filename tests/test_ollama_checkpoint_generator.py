@@ -80,6 +80,20 @@ class OllamaCheckpointGeneratorTests(unittest.IsolatedAsyncioTestCase):
             "Preferencia vigente (source:m-0) (source:m-1)",
         )
 
+    async def test_rejects_message_ids_inside_claim_text(self):
+        generator = OllamaCheckpointGenerator(model="test-model", retries=0)
+        response = {
+            "message": {
+                "content": '{"claims":[{"text":"La intención indicada en m-0 sigue pendiente","sources":["m-0"]}]}'
+            },
+            "done_reason": "stop",
+        }
+        with patch.object(generator, "_post_chat", return_value=response):
+            with self.assertRaises(OllamaGenerationError) as raised:
+                await generator.generate(MessageRange("conv-1", 0, 0), source())
+        self.assertEqual(raised.exception.category, "invalid_output")
+        self.assertIn("must not contain message IDs", str(raised.exception))
+
     async def test_rejects_unknown_structured_source_id(self):
         generator = OllamaCheckpointGenerator(model="test-model", retries=0)
         response = {
