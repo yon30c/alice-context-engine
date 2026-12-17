@@ -28,43 +28,64 @@ class _MessageUnit:
 
 
 def _message_units(messages: Sequence[Message]) -> list[_MessageUnit]:
-    """Group request messages; keep unkeyed tool traces as contiguous units."""
-    by_request: dict[str, list[Message]] = {}
-    unkeyed: list[Message] = []
-    for message in messages:
-        if message.request_id is not None:
-            by_request.setdefault(message.request_id, []).append(message)
-        else:
-            unkeyed.append(message)
+    """Build indivisible components from request and tool-call relationships."""
+    ordered = tuple(sorted(messages, key=lambda item: item.sequence))
+    parents = list(range(len(ordered)))
 
+    def find(index: int) -> int:
+        while parents[index] != index:
+            parents[index] = parents[parents[index]]
+            index = parents[index]
+        return index
+
+    def union(left: int, right: int) -> None:
+        root_left = find(left)
+        root_right = find(right)
+        if root_left != root_right:
+            parents[root_right] = root_left
+
+    request_owner: dict[str, int] = {}
+    call_owner: dict[str, int] = {}
+    for index, message in enumerate(ordered):
+        if message.request_id is not None:
+            previous = request_owner.setdefault(message.request_id, index)
+            union(index, previous)
+
+        call_ids = set(message.tool_call_ids)
+        if message.tool_call_id is not None:
+            call_ids.add(message.tool_call_id)
+        for call_id in call_ids:
+            previous = call_owner.setdefault(call_id, index)
+            union(index, previous)
+
+    components: dict[int, list[Message]] = {}
+    for index, message in enumerate(ordered):
+        components.setdefault(find(index), []).append(message)
+
+    # Tool messages without request/call identifiers still form adjacent runs.
     units: list[_MessageUnit] = []
-    for group in by_request.values():
-        ordered = tuple(sorted(group, key=lambda item: item.sequence))
+    unkeyed_run: list[Message] = []
+    for message in ordered:
+        has_identity = message.request_id is not None or message.tool_call_id is not None or bool(message.tool_call_ids)
+        is_tool_trace = message.role == "tool" or message.tool_call_id is not None or bool(message.tool_call_ids)
+        if not has_identity and is_tool_trace:
+            unkeyed_run.append(message)
+        else:
+            if unkeyed_run:
+                units.append(_MessageUnit(tuple(unkeyed_run), True))
+                unkeyed_run = []
+    if unkeyed_run:
+        units.append(_MessageUnit(tuple(unkeyed_run), True))
+
+    for group in components.values():
+        group_tuple = tuple(sorted(group, key=lambda item: item.sequence))
         tool_only = all(
             item.role == "tool"
             or item.tool_call_id is not None
             or bool(item.tool_call_ids)
-            for item in ordered
+            for item in group_tuple
         )
-        units.append(_MessageUnit(ordered, tool_only))
-
-    # Without a request id, preserve adjacent tool-call/result traces together.
-    current: list[Message] = []
-    for message in sorted(unkeyed, key=lambda item: item.sequence):
-        is_tool_trace = (
-            message.role == "tool"
-            or message.tool_call_id is not None
-            or bool(message.tool_call_ids)
-        )
-        if is_tool_trace:
-            current.append(message)
-        else:
-            if current:
-                units.append(_MessageUnit(tuple(current), True))
-                current = []
-            units.append(_MessageUnit((message,), False))
-    if current:
-        units.append(_MessageUnit(tuple(current), True))
+        units.append(_MessageUnit(group_tuple, tool_only))
 
     return sorted(units, key=lambda unit: unit.first_sequence)
 
