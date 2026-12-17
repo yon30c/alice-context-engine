@@ -245,7 +245,7 @@ class ContextBuilderTests(unittest.TestCase):
     def test_tool_call_and_result_stay_together_across_request_ids(self):
         messages = (
             message(1, "call", "assistant", "call", "request-a", tool_call_ids=("shared-call",)),
-            message(2, "other", "user", "interleaved request", "request-b"),
+        budget = len("user: interleaved request\n") + len("user: now\n")
             message(3, "result", "tool", "result", "request-c", tool_call_id="shared-call"),
             message(4, "current", "user", "now", "request-d"),
         )
