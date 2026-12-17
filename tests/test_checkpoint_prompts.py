@@ -37,11 +37,12 @@ class CheckpointPromptTests(unittest.TestCase):
         self.assertIn("never imply that no events, records, or items exist", prompt)
         self.assertIn("Do not recommend retries or next actions", prompt)
         self.assertIn("The output MUST use the dominant language", prompt)
-        self.assertIn("Never include angle brackets around IDs", prompt)
-        self.assertIn("never use sequence citations", prompt)
         self.assertIn("omit the incidental remark entirely", prompt)
         self.assertIn("Do not infer technical defects", prompt)
         self.assertIn("Do not list systems or topics that are absent", prompt)
+        self.assertIn("Return structured JSON only", prompt)
+        self.assertIn('"claims"', prompt)
+        self.assertIn("the engine will add citations", prompt)
         self.assertIn("Omit empty sections", prompt)
 
     def test_prompt_orders_messages_by_sequence(self):
