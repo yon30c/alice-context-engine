@@ -146,14 +146,23 @@ def build_context(
 
     units = _message_units(active)
     kept_ids = {item.message_id for item in active}
+    recovered_ids = [item.message_id for item in request.recovered_messages]
+    if len(set(recovered_ids)) != len(recovered_ids):
+        raise ValueError("duplicate message_id in recovered history")
+
     recovered_by_id = {
         item.message_id: item
         for item in request.recovered_messages
         if item.message_id not in kept_ids
     }
-    recovered = tuple(
-        sorted(recovered_by_id.values(), key=lambda item: item.sequence)
-    )
+    recovered = tuple(sorted(recovered_by_id.values(), key=lambda item: item.sequence))
+
+    active_sequences = {item.sequence for item in active}
+    recovered_sequences: set[int] = set()
+    for item in recovered:
+        if item.sequence in active_sequences or item.sequence in recovered_sequences:
+            raise ValueError("duplicate sequence across transcript and recovered history")
+        recovered_sequences.add(item.sequence)
 
     available = request.token_budget - request.reserved_tokens
     current_cost = _message_cost(token_counter, current)
