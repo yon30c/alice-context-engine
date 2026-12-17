@@ -1,10 +1,11 @@
-"""Deterministic checkpoint range planning and structural validation."""
+"""Deterministic checkpoint planning, validation, and persistence coordination."""
 
 from __future__ import annotations
 
 from collections.abc import Sequence
 
 from .contracts import Checkpoint, Message, MessageRange
+from .ports import CheckpointStore
 
 
 def _validate_source_messages(messages: Sequence[Message]) -> tuple[Message, ...]:
@@ -78,8 +79,6 @@ def validate_checkpoint(
         raise ValueError("checkpoint is not validated")
     if checkpoint.covered_range != expected_range:
         raise ValueError("checkpoint coverage does not match the expected range")
-    if expected_range.conversation_id != checkpoint.covered_range.conversation_id:
-        raise ValueError("checkpoint belongs to a different conversation")
 
     ordered = _validate_source_messages(source_messages)
     expected_sequences = tuple(
@@ -90,3 +89,34 @@ def validate_checkpoint(
         raise ValueError("source messages belong to a different conversation")
     if actual_sequences != expected_sequences:
         raise ValueError("source messages must exactly cover the checkpoint range")
+
+
+async def persist_checkpoint(
+    checkpoint: Checkpoint,
+    expected_range: MessageRange,
+    source_messages: Sequence[Message],
+    store: CheckpointStore,
+    *,
+    previous_checkpoint: Checkpoint | None = None,
+) -> bool:
+    """Validate then atomically persist a checkpoint using predecessor compare-and-set.
+
+    False means the store detected a concurrent/stale predecessor. Validation
+    errors are raised before the store is called; infrastructure errors
+    propagate to the caller without changing the previous valid checkpoint.
+    """
+    validate_checkpoint(checkpoint, expected_range, source_messages)
+
+    if previous_checkpoint is None:
+        expected_previous_id = None
+    else:
+        if previous_checkpoint.covered_range.conversation_id != expected_range.conversation_id:
+            raise ValueError("previous checkpoint belongs to a different conversation")
+        if expected_range.start_sequence != previous_checkpoint.covered_range.end_sequence + 1:
+            raise ValueError("new checkpoint must immediately follow the previous checkpoint")
+        expected_previous_id = previous_checkpoint.checkpoint_id
+
+    return await store.save(
+        checkpoint,
+        expected_previous_checkpoint_id=expected_previous_id,
+    )
