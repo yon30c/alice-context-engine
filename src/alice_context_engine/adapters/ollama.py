@@ -79,17 +79,24 @@ class OllamaCheckpointGenerator:
         for attempt in range(1, self._retries + 2):
             try:
                 result = await asyncio.to_thread(self._post_chat, payload)
-                content = result.get("message", {}).get("content", "")
-                if not isinstance(content, str) or not content.strip():
-                    raise OllamaGenerationError(
-                        "invalid_output",
-                        "Ollama returned an empty checkpoint",
-                        attempts=attempt,
-                    )
                 if result.get("done_reason") == "length":
                     raise OllamaGenerationError(
                         "output_limit",
                         "Ollama stopped at the configured output-token limit",
+                        attempts=attempt,
+                    )
+                message = result.get("message")
+                if not isinstance(message, dict):
+                    raise OllamaGenerationError(
+                        "invalid_output",
+                        "Ollama response is missing a valid message object",
+                        attempts=attempt,
+                    )
+                content = message.get("content")
+                if not isinstance(content, str) or not content.strip():
+                    raise OllamaGenerationError(
+                        "invalid_output",
+                        "Ollama returned an empty or invalid checkpoint",
                         attempts=attempt,
                     )
                 return content.strip()
