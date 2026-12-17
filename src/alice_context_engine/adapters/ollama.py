@@ -18,6 +18,55 @@ from ..prompts import build_checkpoint_prompt
 _logger = logging.getLogger(__name__)
 
 
+def _render_structured_checkpoint(
+    raw_content: str,
+    source_messages: Sequence[Message],
+) -> str:
+    """Validate model-provided provenance IDs and render citations deterministically."""
+    try:
+        payload = json.loads(raw_content)
+    except json.JSONDecodeError as exc:
+        raise OllamaGenerationError(
+            "invalid_output", "Ollama returned invalid checkpoint JSON", attempts=1
+        ) from exc
+
+    if not isinstance(payload, dict) or set(payload) != {"claims"}:
+        raise OllamaGenerationError(
+            "invalid_output", "checkpoint JSON must contain only a claims array", attempts=1
+        )
+    claims = payload["claims"]
+    if not isinstance(claims, list):
+        raise OllamaGenerationError(
+            "invalid_output", "checkpoint claims must be an array", attempts=1
+        )
+
+    valid_ids = {message.message_id for message in source_messages}
+    rendered: list[str] = []
+    for claim in claims:
+        if not isinstance(claim, dict) or set(claim) != {"text", "sources"}:
+            raise OllamaGenerationError(
+                "invalid_output", "each checkpoint claim must contain text and sources", attempts=1
+            )
+        text = claim["text"]
+        sources = claim["sources"]
+        if not isinstance(text, str) or not text.strip() or not isinstance(sources, list):
+            raise OllamaGenerationError(
+                "invalid_output", "checkpoint claim text or sources are invalid", attempts=1
+            )
+        if any(not isinstance(source, str) or source not in valid_ids for source in sources):
+            raise OllamaGenerationError(
+                "invalid_output", "checkpoint contains an unknown source message ID", attempts=1
+            )
+        if len(set(sources)) != len(sources):
+            raise OllamaGenerationError(
+                "invalid_output", "checkpoint claim contains duplicate source IDs", attempts=1
+            )
+        citations = " ".join(f"(source:{source})" for source in sources)
+        rendered.append(f"{text.strip()} {citations}".rstrip())
+
+    return "\\n".join(rendered)
+
+
 class OllamaGenerationError(RuntimeError):
     """A bounded Ollama generation failure with a machine-readable category."""
 
@@ -89,6 +138,7 @@ class OllamaCheckpointGenerator:
 
         payload = {
             "model": self._model,
+            "format": "json",
             "stream": False,
             "messages": [{"role": "user", "content": prompt}],
             "options": {"num_predict": self._max_output_tokens},
@@ -118,7 +168,7 @@ class OllamaCheckpointGenerator:
                         "Ollama returned an empty or invalid checkpoint",
                         attempts=attempt,
                     )
-                output = content.strip()
+                output = _render_structured_checkpoint(content, messages)
                 _logger.info(
                     "checkpoint_generation_succeeded",
                     extra={
