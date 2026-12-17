@@ -96,7 +96,7 @@ El núcleo define interfaces pequeñas, sin implementaciones de infraestructura:
 - **CheckpointGenerator:** generar una propuesta de checkpoint para un rango.
 - **TokenCounter:** estimar tokens del texto con un tokenizer compatible cuando esté disponible.
 
-Los adaptadores concretos se implementarán después. El core no importa clientes PostgreSQL, Ollama, Mem0 ni módulos internos de Alice.
+El adaptador PostgreSQL vive en `alice_context_engine.adapters`, fuera del core. Usa `asyncpg` como dependencia opcional (`pip install -e '.[postgres]'`) y requiere aplicar previamente `sql/001_checkpoint_store.sql`. El transcript original no se almacena ni modifica en este esquema. El core no importa clientes PostgreSQL, Ollama, Mem0 ni módulos internos de Alice.
 
 ## 7. Procedencia y confianza
 
