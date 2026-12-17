@@ -63,6 +63,47 @@ class PostgresCheckpointIntegrationTests(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual(recovered, checkpoint)
 
+    async def test_interrupted_checkpoint_generation_resumes_after_restart(self):
+        from alice_context_engine import Message
+        from alice_context_engine.checkpointing import plan_checkpoint_range
+        from alice_context_engine.adapters.postgres import PostgresCheckpointStore
+
+        first = self.make_checkpoint(f"cp-{uuid4()}", 0, 2)
+        self.assertTrue(
+            await self.store.save(first, expected_previous_checkpoint_id=None)
+        )
+
+        # Simulate interruption after planning/generation began but before save:
+        # no proposed checkpoint is committed, so the previous head stays valid.
+        source_after_head = tuple(
+            Message(
+                conversation_id=self.conversation_id,
+                sequence=sequence,
+                message_id=f"m-{sequence}",
+                role="user",
+                content=f"Original transcript message {sequence}",
+            )
+            for sequence in range(3, 7)
+        )
+        interrupted_range = plan_checkpoint_range(
+            source_after_head, first, max_messages=2
+        )
+        self.assertEqual((interrupted_range.start_sequence, interrupted_range.end_sequence), (3, 4))
+
+        await self.pool.close()
+        self.pool = None
+
+        import asyncpg
+        self.pool = await asyncpg.create_pool(DATABASE_URL, min_size=1, max_size=2)
+        recovered_store = PostgresCheckpointStore(self.pool)
+        recovered = await recovered_store.latest_valid(self.conversation_id)
+
+        self.assertEqual(recovered, first)
+        resumed_range = plan_checkpoint_range(
+            source_after_head, recovered, max_messages=2
+        )
+        self.assertEqual(resumed_range, interrupted_range)
+
     async def test_failed_insert_does_not_advance_another_conversation_head(self):
         first = self.make_checkpoint(f"shared-checkpoint-{uuid4()}", 0, 1)
         self.assertTrue(
