@@ -43,6 +43,52 @@ class PostgresCheckpointIntegrationTests(unittest.IsolatedAsyncioTestCase):
             validated=True,
         )
 
+    async def test_checkpoint_survives_pool_recreation(self):
+        checkpoint = self.make_checkpoint(f"cp-{uuid4()}", 0, 2)
+        self.assertTrue(
+            await self.store.save(checkpoint, expected_previous_checkpoint_id=None)
+        )
+
+        await self.pool.close()
+        self.pool = None
+
+        import asyncpg
+        self.pool = await asyncpg.create_pool(DATABASE_URL, min_size=1, max_size=2)
+        from alice_context_engine.adapters.postgres import PostgresCheckpointStore
+        recovered = await PostgresCheckpointStore(self.pool).latest_valid(
+            self.conversation_id
+        )
+
+        self.assertEqual(recovered, checkpoint)
+
+    async def test_failed_insert_does_not_advance_another_conversation_head(self):
+        first = self.make_checkpoint("shared-checkpoint-id", 0, 1)
+        self.assertTrue(
+            await self.store.save(first, expected_previous_checkpoint_id=None)
+        )
+
+        second_conversation = f"integration-{uuid4()}"
+        conflicting = self.make_checkpoint("shared-checkpoint-id", 0, 1)
+        conflicting = type(conflicting)(
+            checkpoint_id=conflicting.checkpoint_id,
+            covered_range=type(conflicting.covered_range)(
+                second_conversation, 0, 1
+            ),
+            content=conflicting.content,
+            format_version=conflicting.format_version,
+            created_at=conflicting.created_at,
+            validated=conflicting.validated,
+        )
+
+        with self.assertRaises(Exception):
+            await self.store.save(
+                conflicting, expected_previous_checkpoint_id=None
+            )
+
+        self.assertIsNone(await self.store.latest_valid(second_conversation))
+        current = await self.store.latest_valid(self.conversation_id)
+        self.assertEqual(current.checkpoint_id, first.checkpoint_id)
+
     async def test_concurrent_compare_and_set_and_sequential_advance(self):
         first_a = self.make_checkpoint(f"cp-{uuid4()}", 0, 4)
         first_b = self.make_checkpoint(f"cp-{uuid4()}", 0, 4)
