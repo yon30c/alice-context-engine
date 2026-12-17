@@ -82,7 +82,7 @@ class PostgresHistoryIntegrationTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_search_is_conversation_scoped_and_returns_original_messages(self):
         results = await self.retriever.search("conv-a", "miércoles")
-        self.assertEqual({item.message_id for item in results}, {"m1", "m2"})
+        self.assertEqual({item.message_id for item in results}, {"m1", "m2", "m5"})
         self.assertIn("Publicaremos los episodios los miércoles.", {item.content for item in results})
         self.assertEqual(next(item for item in results if item.message_id == "m1").sequence, 1)
 
