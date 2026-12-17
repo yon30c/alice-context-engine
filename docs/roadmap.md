@@ -110,6 +110,7 @@ Este roadmap convierte en decisiones de ingeniería los aprendizajes que extraji
 - Probar reinicio durante una compresión y reanudación desde el último checkpoint válido.
 - Probar ausencia de checkpoint, fallo de Ollama, timeout, límites y salida inválida.
 - Medir tamaño del contexto, tokens estimados/reales, latencia, cobertura y tasa de fallos.
+- Registrar métricas de composición, generación Ollama, validación y persistencia mediante `logging` estándar, sin texto conversacional, prompts, checkpoints, IDs de conversación ni detalles de excepciones del proveedor.
 - Mantener logs libres de contenido conversacional.
 - Crear fixtures reproducibles con escenarios sintéticos o anonimizados.
 - Evaluar calidad de recuperación y fidelidad de checkpoints con casos concretos.
@@ -162,6 +163,6 @@ No implementaremos todas las fases a la vez:
 - Fase 2: planificador, validador, coordinador y adaptador PostgreSQL transaccional implementados. El adaptador usa bloqueo de fila y compare-and-set, conserva checkpoints anteriores y actualiza la cabeza dentro de una transacción. 43 pruebas superadas en Debian, incluida la integración real contra PostgreSQL: concurrencia inicial, compare-and-set y avance secuencial verificados.
 - Fase 3: completada. Constructor de prompts, adaptador Ollama, filtro determinista de integridad y evaluación semántica con siete escenarios sintéticos implementados y revisados manualmente en Debian.
 - Fase 4: completada y verificada en Debian: recuperador PostgreSQL FTS sobre la tabla de transcript existente, sin duplicar el historial. 75 pruebas superadas, incluidas las pruebas de integración PostgreSQL; compilación correcta.
-- Fase 5: en progreso. Verificados en Debian 83 tests y compilación correcta. Incluye integración PostgreSQL para concurrencia/CAS, avance secuencial, recuperación tras recrear el pool, rollback ante fallo de inserción y reanudación del rango pendiente después de una interrupción simulada; también límites, timeouts, salidas inválidas y reintentos acotados de Ollama.
+- Fase 5: en progreso. Verificados en Debian 83 tests y compilación correcta antes de incorporar la instrumentación. Incluye integración PostgreSQL para concurrencia/CAS, avance secuencial, recuperación tras recrear el pool, rollback ante fallo de inserción y reanudación del rango pendiente después de una interrupción simulada; también límites, timeouts, salidas inválidas y reintentos acotados de Ollama. Se añadió observabilidad con `logging` estándar y pruebas de privacidad; pendiente ejecutar la nueva suite en Debian.
 - Fase 6: pendiente.
 - Integración con el repositorio principal Alice: aplazada expresamente.
