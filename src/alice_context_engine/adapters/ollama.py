@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import re
 import time
 import urllib.error
 import urllib.request
@@ -43,8 +44,7 @@ def _render_structured_checkpoint(
 
     valid_ids = {message.message_id for message in source_messages}
     if previous_checkpoint is not None:
-        import re
-        valid_ids.update(re.findall(r"\\(source:([^()< >\\s]+)\\)", previous_checkpoint.content))
+        valid_ids.update(re.findall(r"\(source:([^()<>\\s]+)\)", previous_checkpoint.content))
     rendered: list[str] = []
     for claim in claims:
         if not isinstance(claim, dict) or set(claim) != {"text", "sources"}:
