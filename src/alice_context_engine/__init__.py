@@ -1,5 +1,6 @@
 """Independent context management core for Alice."""
 
+from .context_builder import build_context
 from .contracts import (
     Checkpoint,
     ContextRequest,
@@ -16,4 +17,5 @@ __all__ = [
     "ExcludedMessage",
     "Message",
     "MessageRange",
+    "build_context",
 ]
