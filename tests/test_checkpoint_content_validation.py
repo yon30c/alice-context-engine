@@ -25,6 +25,17 @@ class CheckpointContentValidationTests(unittest.TestCase):
         self.assertEqual(result.errors, ())
         self.assertEqual(result.warnings, ())
 
+    def test_accepts_source_ids_inherited_from_previous_checkpoint(self):
+        current = [Message("conv-1", 3, "m3", "user", "Sigue vigente.")]
+        result = validate_checkpoint_content(
+            "Preferencia conservada (source:m0) y confirmada (source:m3).",
+            MessageRange("conv-1", 3, 3),
+            current,
+            inherited_source_ids=("m0",),
+        )
+        self.assertTrue(result.valid)
+        self.assertEqual(result.errors, ())
+
     def test_rejects_unknown_message_reference(self):
         result = validate_checkpoint_content(
             "Proyecto Faro (source:m99).",
