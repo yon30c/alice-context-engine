@@ -189,6 +189,43 @@ class ContextBuilderTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "duplicate sequence"):
             build_context(self.request(messages, "one", 100), self.counter)
 
+    def test_rejects_duplicate_ids_in_recovered_history(self):
+        current = message(5, "current", "user", "now")
+        recovered = (
+            message(1, "old", "user", "first"),
+            message(2, "old", "assistant", "duplicate id"),
+        )
+        with self.assertRaisesRegex(ValueError, "duplicate message_id in recovered"):
+            build_context(
+                self.request((current,), "current", 500, recovered_messages=recovered),
+                self.counter,
+            )
+
+    def test_rejects_recovered_sequence_collision_with_transcript(self):
+        current = message(2, "current", "user", "now")
+        recovered = message(2, "different", "assistant", "ambiguous history")
+        with self.assertRaisesRegex(ValueError, "duplicate sequence across transcript"):
+            build_context(
+                self.request((current,), "current", 500, recovered_messages=(recovered,)),
+                self.counter,
+            )
+
+    def test_unkeyed_tool_call_and_result_are_pruned_as_one_unit(self):
+        messages = (
+            message(1, "call", "assistant", "call", tool_call_ids=("c1",)),
+            message(2, "result", "tool", "result", tool_call_id="c1"),
+            message(3, "current", "user", "now"),
+        )
+        result = build_context(
+            self.request(messages, "current", len("user: now\\n")),
+            self.counter,
+        )
+        self.assertEqual([item.message_id for item in result.messages], ["current"])
+        self.assertEqual(
+            {item.message_id for item in result.excluded},
+            {"call", "result"},
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
