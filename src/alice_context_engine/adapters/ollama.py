@@ -17,6 +17,7 @@ from ..prompts import build_checkpoint_prompt
 
 
 _logger = logging.getLogger(__name__)
+_MESSAGE_ID_IN_TEXT = re.compile(r"(?<![\\w-])(?:m[-_][A-Za-z0-9_-]+|m\\d+)(?![\\w-])")
 
 
 def _render_structured_checkpoint(
@@ -56,6 +57,10 @@ def _render_structured_checkpoint(
         if not isinstance(text, str) or not text.strip() or not isinstance(sources, list):
             raise OllamaGenerationError(
                 "invalid_output", "checkpoint claim text or sources are invalid", attempts=1
+            )
+        if _MESSAGE_ID_IN_TEXT.search(text):
+            raise OllamaGenerationError(
+                "invalid_output", "checkpoint claim text must not contain message IDs", attempts=1
             )
         if any(not isinstance(source, str) or source not in valid_ids for source in sources):
             raise OllamaGenerationError(
