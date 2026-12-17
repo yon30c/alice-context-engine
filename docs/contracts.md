@@ -173,3 +173,14 @@ USING GIN (to_tsvector('simple', COALESCE(content, '')));
 ```
 
 El ejemplo es una guía para la tabla fuente real, no una migración del Context Engine. No se crea una copia del transcript ni una tabla paralela. La configuración `simple` evita asumir que todas las conversaciones están en español; puede configurarse otra configuración PostgreSQL si el despliegue lo justifica.
+
+
+## 11. Observabilidad sin contenido privado
+
+Los componentes emiten registros mediante el módulo estándar `logging`; no se requiere SDK ni servicio externo.
+
+- Composición de contexto (`DEBUG`): cantidades de mensajes de entrada/seleccionados/recuperados/excluidos, motivos de exclusión, checkpoint incluido, tokens estimados/disponibles y estado del presupuesto.
+- Generación Ollama (`INFO` al completar, `WARNING` al fallar): duración, intentos, tamaño del prompt/salida en caracteres, cantidad de mensajes, rango y categoría de error.
+- Validación y persistencia (`INFO`/`WARNING`/`ERROR`): duración de persistencia, cantidad de mensajes, rango, resultado CAS y tipo general de fallo.
+
+Los registros no incluyen texto del transcript, prompts, checkpoints, respuestas del modelo, identificadores de conversación ni mensajes de excepciones del proveedor. El llamador controla los niveles y destinos de logging. Los resultados de `ContextResult` siguen siendo la fuente estructurada para inspeccionar una composición concreta.
