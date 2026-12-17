@@ -1,0 +1,159 @@
+# Roadmap — Alice Context Engine
+
+Este roadmap convierte en decisiones de ingeniería los aprendizajes que extrajimos de otros agentes. No vamos a copiar sus arquitecturas ni incorporar sus frameworks: aprovecharemos patrones útiles y los adaptaremos a un motor pequeño, local, privado y compatible con Alice.
+
+## Principios
+
+1. El historial original permanece íntegro y es la fuente de verdad.
+2. El contexto enviado al modelo es una vista temporal y reconstruible.
+3. La poda determinista se ejecuta antes de solicitar compresión al modelo.
+4. La compresión es incremental, verificable y recuperable.
+5. La recuperación histórica ocurre bajo demanda; no cargamos toda la memoria en cada turno.
+6. Los fallos de mantenimiento nunca deben bloquear por sí solos la conversación.
+7. El núcleo se prueba sin servicios externos; PostgreSQL y Ollama se conectan mediante adaptadores.
+8. No introducimos infraestructura ni abstracciones sin una necesidad demostrada.
+
+## Fase 0 — Contratos y límites
+
+**Objetivo:** fijar qué administra el motor y qué pertenece a Alice.
+
+- Definir modelos neutrales para mensajes, eventos, rangos, checkpoints y contexto.
+- Definir interfaces para transcript, checkpoints, recuperación y generación.
+- Separar historial, contexto activo, memoria duradera y estado operativo.
+- Establecer metadatos de procedencia y estados de confianza.
+- Definir presupuesto y prioridades de inclusión.
+
+**Aprendizajes:** Letta inspira la separación entre contexto activo, memoria externa, experiencias históricas y memoria duradera. OpenClaw refuerza que el historial original debe permanecer separado de la vista compactada.
+
+**Entregable:** contratos y modelos mínimos, sin acoplamiento a Alice ni a infraestructura concreta.
+
+## Fase 1 — Núcleo determinista de contexto
+
+**Objetivo:** construir contexto útil y seguro sin depender de un LLM.
+
+- Seleccionar el mensaje actual completo y los turnos recientes completos.
+- Calcular presupuesto considerando instrucciones y herramientas.
+- Podar resultados antiguos de herramientas cuando sea seguro y necesario.
+- Proteger pares de llamada a herramienta y resultado; nunca dejar trazas partidas.
+- No eliminar mensajes de usuario ni respuestas finales únicamente por antigüedad.
+- No truncar silenciosamente el mensaje actual.
+- Definir un resultado explícito si el mensaje actual excede por sí solo el presupuesto.
+- Construir fallback con la ventana reciente cuando no exista checkpoint.
+
+**Aprendizajes:** Hermes Agent aporta pruning determinista, protección de pares tool-call/tool-result y compresión preventiva. OpenClaw muestra que pruning puede operar sin generación. OpenHands inspira conservar el comienzo relevante y una ventana reciente, sin condensar indiscriminadamente toda la conversación.
+
+**Entregable:** core puro que recibe mensajes y presupuesto y devuelve contexto, exclusiones justificadas y consumo estimado.
+
+## Fase 2 — Checkpoints incrementales e integridad
+
+**Objetivo:** comprimir progresivamente sin perder ni declarar cubierta información no procesada.
+
+- Crear checkpoints sobre rangos continuos y contiguos.
+- Procesar desde el rango más antiguo pendiente hacia adelante.
+- Registrar secuencia inicial y final cubiertas.
+- No asumir que todos los mensajes de un rango son elegibles por el estado de su request.
+- Representar explícitamente mensajes de requests fallidos, pendientes o incompletos; nunca saltarlos silenciosamente.
+- Validar la salida antes de persistirla.
+- Guardar contenido y metadatos de cobertura atómicamente.
+- No avanzar cobertura ante salida vacía, inválida, incompleta o fallida.
+- Permitir compactar un checkpoint grande como operación separada, sin cambiar su cobertura.
+- Mantener el último checkpoint válido si una operación nueva falla.
+
+**Aprendizajes:** OpenClaw inspira checkpoints derivados del historial original. Letta aporta la consolidación selectiva de información fiable y útil. OpenHands inspira condensación por segmentos con trazabilidad.
+
+**Entregable:** motor de cobertura y validación probado con rangos normales, huecos, estados intercalados, fallos y reanudación.
+
+## Fase 3 — Compresión asistida por modelo
+
+**Objetivo:** utilizar Ollama solo cuando la poda determinista no sea suficiente.
+
+- Definir un prompt que preserve hechos, decisiones, cambios, pendientes y procedencia.
+- Diferenciar, cuando la fuente lo permita: confirmado, reportado, hipotético, no verificado, fallido y resuelto.
+- No interpretar una afirmación del asistente como prueba de que una herramienta tuvo éxito.
+- Establecer límites explícitos de entrada, salida, tiempo y reintentos.
+- Clasificar errores: límite de entrada, límite de salida, timeout/transitorio, permanente y salida inválida.
+- Ante límite de salida, dividir el rango en fragmentos menores.
+- Ante límite de entrada, reducir el rango o material auxiliar.
+- Ante error transitorio, reintentar de forma acotada con cooldown.
+- Ante error permanente, detener la operación sin bloquear la conversación.
+- No repetir indefinidamente el mismo prompt fallido.
+- Registrar tokens, latencia, tamaño del rango y resultado, nunca contenido privado.
+
+**Aprendizajes:** Hermes aporta límites, reintentos acotados y prevención de ciclos fallidos. OpenHands aporta detección de estancamiento y control de presupuesto. OpenJarvis recuerda elegir una técnica proporcional a la complejidad.
+
+**Entregable:** adaptador de generación desacoplado y pipeline de compresión con fallos controlados.
+
+## Fase 4 — Recuperación histórica bajo demanda
+
+**Objetivo:** encontrar información anterior sin cargar todo el historial en cada petición.
+
+- Implementar una interfaz de recuperación independiente del proveedor.
+- Empezar con búsqueda de texto completo de PostgreSQL.
+- Devolver fragmentos breves con conversación, secuencia, fecha y origen.
+- Permitir que el llamador indique el propósito o consulta de recuperación.
+- Evitar resultados irrelevantes o duplicados.
+- Añadir embeddings/pgvector solo si las pruebas muestran que FTS no basta.
+- Mantener Mem0 como memoria duradera separada; no hacerlo requisito del motor.
+
+**Aprendizajes:** Letta inspira recuperar memoria externa según necesidad. OpenJarvis aporta recuperación y procesamiento adecuados al tipo de consulta, con trazabilidad.
+
+**Entregable:** recuperador FTS funcional e interfaz preparada para fuentes semánticas opcionales.
+
+## Fase 5 — Robustez, observabilidad y evaluación
+
+**Objetivo:** demostrar fiabilidad en conversaciones reales y ante fallos.
+
+- Probar rangos con requests completados, fallidos, pendientes e intercalados.
+- Probar reinicio durante una compresión y reanudación desde el último checkpoint válido.
+- Probar ausencia de checkpoint, fallo de Ollama, timeout, límites y salida inválida.
+- Medir tamaño del contexto, tokens estimados/reales, latencia, cobertura y tasa de fallos.
+- Mantener logs libres de contenido conversacional.
+- Crear fixtures reproducibles con escenarios sintéticos o anonimizados.
+- Evaluar calidad de recuperación y fidelidad de checkpoints con casos concretos.
+
+**Aprendizajes:** OpenHands aporta métricas de progreso y detección de estancamiento. OpenJarvis aporta trazas y evaluación: no debemos asumir que una salida parece correcta solo porque está bien redactada.
+
+**Entregable:** pruebas del núcleo e integración de adaptadores, con criterios medibles.
+
+## Fase 6 — Integración mínima con Alice
+
+**Objetivo:** conectar el motor sin trasladar sus responsabilidades al gateway.
+
+- Crear adaptadores para el esquema y las interfaces reales de Alice.
+- Leer el transcript existente sin duplicarlo ni modificarlo.
+- Sustituir gradualmente la construcción de contexto anterior.
+- Mantener fallback seguro durante la transición.
+- Verificar continuidad entre Desktop, Telegram y otros canales a través del mismo historial.
+- Retirar componentes antiguos únicamente después de comprobar equivalencia y estabilidad.
+
+**Aprendizajes:** OpenClaw refuerza separar persistencia del historial y contexto operativo. Hermes recuerda que el mantenimiento debe estar subordinado a la conversación, no al revés.
+
+**Entregable:** integración pequeña y reversible. Alice sigue siendo responsable de conversar, razonar y usar herramientas.
+
+## Qué tomamos de cada agente
+
+| Proyecto | Aprendizaje útil | Aplicación | Qué no copiamos |
+|---|---|---|---|
+| Hermes Agent | Poda previa, protección de trazas, límites y reintentos | Fases 1 y 3 | Su arquitectura completa de agente y herramientas |
+| OpenClaw | Transcript persistente separado de compaction; fallback si falla | Fases 0, 2 y 6 | Su runtime y orquestación completa |
+| Letta | Contexto activo, memoria externa e histórica separadas; recuperación bajo demanda | Fases 0 y 4 | Su plataforma completa de agentes y memoria |
+| OpenHands | Condensación por segmentos, ventana reciente, presupuesto y detección de estancamiento | Fases 1, 2 y 5 | Su event stream y runtime de ejecución |
+| OpenJarvis | Técnica proporcional a la tarea, trazabilidad y evaluación | Fases 3, 4 y 5 | Técnicas complejas como requisito para cada conversación |
+
+## Orden inmediato de implementación
+
+No implementaremos todas las fases a la vez:
+
+1. Cerrar contratos mínimos de mensajes, rangos, checkpoints y contexto.
+2. Implementar selección y presupuesto deterministas.
+3. Implementar cobertura continua y validación de checkpoints.
+4. Probar el núcleo con fixtures, incluyendo requests fallidos e intercalados.
+5. Solo entonces conectar PostgreSQL y Ollama.
+
+**Regla de avance:** no pasamos a una fase posterior para ocultar problemas de una anterior. Cada fase debe cumplir sus criterios antes de añadir complejidad.
+
+## Estado
+
+- Fase 0: documentación inicial creada; contratos pendientes de implementación.
+- Fases 1–6: pendientes.
+- Integración con el repositorio principal Alice: aplazada expresamente.
