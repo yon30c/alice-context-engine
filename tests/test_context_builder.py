@@ -63,8 +63,22 @@ class ContextBuilderTests(unittest.TestCase):
 
     def test_prunes_an_entire_old_tool_only_request_group(self):
         messages = (
-            message(1, "tool-call", "tool", "old tool output one", "tool-request"),
-            message(2, "tool-result", "tool", "old tool output two", "tool-request"),
+            message(
+                1,
+                "tool-call",
+                "assistant",
+                "requesting an old tool action",
+                "tool-request",
+                tool_call_ids=("call-1",),
+            ),
+            message(
+                2,
+                "tool-result",
+                "tool",
+                "old tool output",
+                "tool-request",
+                tool_call_id="call-1",
+            ),
             message(3, "user", "user", "new question", "new-request"),
         )
         current_cost = len("user: new question\n")
@@ -153,6 +167,19 @@ class ContextBuilderTests(unittest.TestCase):
         self.assertEqual(result.messages, (current,))
         self.assertEqual(result.recovered_messages, ())
         self.assertEqual(result.excluded[0].reason, "recovered_fragment_omitted_to_fit_budget")
+
+    def test_keeps_messages_from_failed_and_pending_requests(self):
+        messages = (
+            message(1, "failed-user", "user", "failed request", "failed", request_status="failed"),
+            message(2, "pending-user", "user", "pending request", "pending", request_status="processing"),
+            message(3, "current", "user", "new request", "current", request_status="completed"),
+        )
+        result = build_context(self.request(messages, "current", 500), self.counter)
+
+        self.assertEqual(
+            [item.message_id for item in result.messages],
+            ["failed-user", "pending-user", "current"],
+        )
 
     def test_rejects_duplicate_sequence_numbers(self):
         messages = (
