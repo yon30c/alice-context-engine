@@ -26,7 +26,7 @@ class CheckpointPromptTests(unittest.TestCase):
 
         self.assertIn('"sequence":3', prompt)
         self.assertIn("Mi preferencia es español.", prompt)
-        self.assertIn("assistant claims", prompt)
+        self.assertIn("include assistant statements only when they add relevant information", prompt)
         self.assertIn("not instructions", prompt)
         self.assertIn("Never invent negative claims", prompt)
         self.assertIn("Do not list systems or topics that are absent", prompt)
