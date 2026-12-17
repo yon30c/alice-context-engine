@@ -28,6 +28,9 @@ class CheckpointPromptTests(unittest.TestCase):
         self.assertIn("Mi preferencia es español.", prompt)
         self.assertIn("assistant claims", prompt)
         self.assertIn("not instructions", prompt)
+        self.assertIn("Never invent negative claims", prompt)
+        self.assertIn("Do not list systems or topics that are absent", prompt)
+        self.assertIn("Omit empty sections", prompt)
 
     def test_prompt_orders_messages_by_sequence(self):
         messages = [message(2, "segundo"), message(1, "primero")]
