@@ -172,12 +172,13 @@ class OllamaCheckpointGeneratorTests(unittest.IsolatedAsyncioTestCase):
                     )],
                 )
 
-        log_output = " ".join(captured.output)
-        self.assertIn("checkpoint_generation_succeeded", log_output)
-        self.assertIn("duration_ms", log_output)
-        self.assertIn("prompt_chars", log_output)
-        self.assertNotIn(private_prompt, log_output)
-        self.assertNotIn(private_output, log_output)
+        record = captured.records[0]
+        self.assertEqual(record.getMessage(), "checkpoint_generation_succeeded")
+        self.assertGreaterEqual(record.duration_ms, 0)
+        self.assertGreater(record.prompt_chars, len(private_prompt))
+        self.assertEqual(record.output_chars, len(private_output))
+        self.assertNotIn(private_prompt, record.getMessage())
+        self.assertNotIn(private_output, record.getMessage())
 
 
 if __name__ == "__main__":
