@@ -7,6 +7,7 @@ before running this module. Use a disposable database, never Alice's live DB.
 from __future__ import annotations
 
 import asyncio
+from dataclasses import replace
 import os
 import unittest
 from datetime import datetime, timezone
@@ -68,19 +69,13 @@ class PostgresCheckpointIntegrationTests(unittest.IsolatedAsyncioTestCase):
         )
 
         second_conversation = f"integration-{uuid4()}"
-        conflicting = self.make_checkpoint("shared-checkpoint-id", 0, 1)
-        conflicting = type(conflicting)(
-            checkpoint_id=conflicting.checkpoint_id,
-            covered_range=type(conflicting.covered_range)(
-                second_conversation, 0, 1
-            ),
-            content=conflicting.content,
-            format_version=conflicting.format_version,
-            created_at=conflicting.created_at,
-            validated=conflicting.validated,
+        import asyncpg
+        conflicting = replace(
+            first,
+            covered_range=type(first.covered_range)(second_conversation, 0, 1),
         )
 
-        with self.assertRaises(Exception):
+        with self.assertRaises(asyncpg.UniqueViolationError):
             await self.store.save(
                 conflicting, expected_previous_checkpoint_id=None
             )
