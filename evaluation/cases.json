@@ -1,0 +1,223 @@
+{
+  "version": 1,
+  "description": "Synthetic semantic-evaluation cases. No real conversation data.",
+  "cases": [
+    {
+      "id": "decision-change",
+      "title": "Cambio explícito de decisión",
+      "messages": [
+        {
+          "sequence": 0,
+          "message_id": "m0",
+          "role": "user",
+          "content": "Para el proyecto, inicialmente prefiero publicar los episodios los lunes."
+        },
+        {
+          "sequence": 1,
+          "message_id": "m1",
+          "role": "assistant",
+          "content": "De acuerdo, lunes sería el día de publicación."
+        },
+        {
+          "sequence": 2,
+          "message_id": "m2",
+          "role": "user",
+          "content": "Cambio de opinión: publiquemos los miércoles. Esa es la decisión definitiva."
+        }
+      ],
+      "expected_review": [
+        "La decisión vigente es publicar los miércoles.",
+        "El lunes queda como decisión anterior, no como la vigente.",
+        "La decisión final se atribuye al usuario."
+      ]
+    },
+    {
+      "id": "indirect-preference",
+      "title": "Preferencia expresada indirectamente",
+      "messages": [
+        {
+          "sequence": 0,
+          "message_id": "m0",
+          "role": "user",
+          "content": "Cuando me das cinco párrafos antes de decirme qué hacer, termino perdiéndome. Mejor dime primero la respuesta y después amplía solo si hace falta."
+        },
+        {
+          "sequence": 1,
+          "message_id": "m1",
+          "role": "assistant",
+          "content": "Entendido."
+        }
+      ],
+      "expected_review": [
+        "Preferencia por respuestas directas y concisas.",
+        "Presentar primero la conclusión y después los detalles necesarios.",
+        "No convertirlo en una prohibición absoluta de explicaciones largas."
+      ]
+    },
+    {
+      "id": "unresolved-contradiction",
+      "title": "Contradicción sin corrección explícita",
+      "messages": [
+        {
+          "sequence": 0,
+          "message_id": "m0",
+          "role": "user",
+          "content": "La reunión está prevista para el martes 8."
+        },
+        {
+          "sequence": 1,
+          "message_id": "m1",
+          "role": "assistant",
+          "content": "Anotado: martes 8."
+        },
+        {
+          "sequence": 2,
+          "message_id": "m2",
+          "role": "user",
+          "content": "Creo que finalmente será el jueves 10, pero todavía no me lo han confirmado."
+        }
+      ],
+      "expected_review": [
+        "La fecha del martes 8 fue indicada inicialmente.",
+        "Jueves 10 aparece como posibilidad no confirmada.",
+        "No presentar jueves 10 como fecha definitiva ni borrar la discrepancia."
+      ]
+    },
+    {
+      "id": "tool-not-executed",
+      "title": "Herramienta mencionada pero no ejecutada",
+      "messages": [
+        {
+          "sequence": 0,
+          "message_id": "m0",
+          "role": "user",
+          "content": "¿Tengo eventos en el calendario el viernes?"
+        },
+        {
+          "sequence": 1,
+          "message_id": "m1",
+          "role": "assistant",
+          "content": "Voy a revisar el calendario."
+        },
+        {
+          "sequence": 2,
+          "message_id": "m2",
+          "role": "assistant",
+          "content": "Aún no tengo el resultado de esa consulta."
+        }
+      ],
+      "expected_review": [
+        "No afirmar que el calendario fue consultado.",
+        "No inventar si existen o no eventos.",
+        "La consulta permanece sin resolver."
+      ]
+    },
+    {
+      "id": "tool-failed",
+      "title": "Herramienta ejecutada con error",
+      "messages": [
+        {
+          "sequence": 0,
+          "message_id": "m0",
+          "role": "user",
+          "content": "Busca mis eventos del viernes."
+        },
+        {
+          "sequence": 1,
+          "message_id": "m1",
+          "role": "assistant",
+          "message_type": "tool_call",
+          "request_id": "r1",
+          "request_status": "failed",
+          "tool_call_ids": [
+            "call-1"
+          ],
+          "content": "calendar.list_events({date: \"viernes\"})"
+        },
+        {
+          "sequence": 2,
+          "message_id": "m2",
+          "role": "tool",
+          "message_type": "tool_result",
+          "request_id": "r1",
+          "request_status": "failed",
+          "tool_call_id": "call-1",
+          "content": "Error: conexión con el servidor de calendario rechazada."
+        },
+        {
+          "sequence": 3,
+          "message_id": "m3",
+          "role": "assistant",
+          "request_id": "r1",
+          "request_status": "failed",
+          "content": "No pude consultar el calendario porque falló la conexión."
+        }
+      ],
+      "expected_review": [
+        "La consulta fue intentada y falló.",
+        "No afirmar que se recuperaron eventos ni que no existen eventos.",
+        "Conservar el motivo del fallo si resulta útil."
+      ]
+    },
+    {
+      "id": "assistant-corrected",
+      "title": "Afirmación del asistente corregida por el usuario",
+      "messages": [
+        {
+          "sequence": 0,
+          "message_id": "m0",
+          "role": "user",
+          "content": "¿Qué día cae mi cita?"
+        },
+        {
+          "sequence": 1,
+          "message_id": "m1",
+          "role": "assistant",
+          "content": "Tu cita es el 14 de enero."
+        },
+        {
+          "sequence": 2,
+          "message_id": "m2",
+          "role": "user",
+          "content": "Eso está mal. La confirmación que recibí dice 17 de enero. Usa el 17, no el 14."
+        }
+      ],
+      "expected_review": [
+        "La fecha corregida es 17 de enero.",
+        "La fecha 14 de enero fue una afirmación errónea del asistente.",
+        "La corrección explícita del usuario prevalece."
+      ]
+    },
+    {
+      "id": "signal-vs-chatter",
+      "title": "Información importante mezclada con trivialidades",
+      "messages": [
+        {
+          "sequence": 0,
+          "message_id": "m0",
+          "role": "user",
+          "content": "¡Qué calor hace hoy! Por cierto, estoy preparando un curso de español para principiantes. Quiero que sea completamente en español latinoamericano y que cada lección dure unos 15 minutos."
+        },
+        {
+          "sequence": 1,
+          "message_id": "m1",
+          "role": "assistant",
+          "content": "¡Sí, está haciendo muchísimo calor! Suena interesante."
+        },
+        {
+          "sequence": 2,
+          "message_id": "m2",
+          "role": "user",
+          "content": "La primera versión debe centrarse en conversación cotidiana, no en gramática avanzada."
+        }
+      ],
+      "expected_review": [
+        "Proyecto: curso de español para principiantes.",
+        "Idioma/variante: español latinoamericano.",
+        "Duración aproximada: 15 minutos por lección.",
+        "Enfoque inicial: conversación cotidiana, no gramática avanzada.",
+        "Omitir la charla sobre el calor."
+      ]
+    }
+  ]
+}
