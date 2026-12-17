@@ -374,7 +374,7 @@ class ContextBuilderTests(unittest.TestCase):
                 self.counter,
             )
 
-        self.assertEqual(result.estimated_tokens, len(f"user: {private_text}\\n"))
+        self.assertEqual(result.estimated_tokens, len(f"user: {private_text}\n"))
         self.assertIn("context_composition_completed", captured.output[0])
         self.assertIn("selected_message_count", captured.output[0])
         self.assertNotIn(private_text, captured.output[0])
