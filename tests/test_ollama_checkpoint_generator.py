@@ -24,14 +24,15 @@ def source():
 class OllamaCheckpointGeneratorTests(unittest.IsolatedAsyncioTestCase):
     async def test_returns_nonempty_generated_checkpoint(self):
         generator = OllamaCheckpointGenerator(model="test-model")
-        response = {"message": {"content": "Decisión conservada [0]."}, "done_reason": "stop"}
+        response = {"message": {"content": '{"claims":[{"text":"Decisión conservada","sources":["m-0"]}]}'}, "done_reason": "stop"}
         with patch.object(generator, "_post_chat", return_value=response) as call:
             result = await generator.generate(MessageRange("conv-1", 0, 0), source())
 
-        self.assertEqual(result, "Decisión conservada [0].")
+        self.assertEqual(result, "Decisión conservada (source:m-0)")
         self.assertEqual(call.call_count, 1)
         payload = call.call_args.args[0]
         self.assertEqual(payload["model"], "test-model")
+        self.assertEqual(payload["format"], "json")
         self.assertFalse(payload["stream"])
         self.assertEqual(payload["options"]["num_predict"], 2048)
 
@@ -48,7 +49,7 @@ class OllamaCheckpointGeneratorTests(unittest.IsolatedAsyncioTestCase):
         with patch.object(
             generator,
             "_post_chat",
-            return_value={"message": {"content": "partial"}, "done_reason": "length"},
+            return_value={"message": {"content": '{"claims":[]}'}, "done_reason": "length"},
         ):
             with self.assertRaises(OllamaGenerationError) as raised:
                 await generator.generate(MessageRange("conv-1", 0, 0), source())
@@ -85,14 +86,14 @@ class OllamaCheckpointGeneratorTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_retries_transient_failure_once(self):
         generator = OllamaCheckpointGenerator(model="test-model", retries=1)
-        response = {"message": {"content": "Correcto."}, "done_reason": "stop"}
+        response = {"message": {"content": '{"claims":[{"text":"Correcto","sources":["m-0"]}]}'}, "done_reason": "stop"}
         with patch.object(
             generator,
             "_post_chat",
             side_effect=[OllamaGenerationError("transient", "temporary", attempts=1), response],
         ) as call:
             result = await generator.generate(MessageRange("conv-1", 0, 0), source())
-        self.assertEqual(result, "Correcto.")
+        self.assertEqual(result, "Correcto (source:m-0)")
         self.assertEqual(call.call_count, 2)
 
     async def test_stops_after_configured_transient_retries(self):
@@ -156,7 +157,7 @@ class OllamaCheckpointGeneratorTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_generation_metrics_are_logged_without_prompt_or_output(self):
         private_prompt = "private-source-content-456"
-        private_output = "private-checkpoint-content-789"
+        private_output = '{"claims":[{"text":"private-checkpoint-content-789","sources":["m-0"]}]}'
         generator = OllamaCheckpointGenerator(model="test-model", retries=0)
         response = {"message": {"content": private_output}, "done_reason": "stop"}
         with patch.object(generator, "_post_chat", return_value=response):
@@ -176,7 +177,7 @@ class OllamaCheckpointGeneratorTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(record.getMessage(), "checkpoint_generation_succeeded")
         self.assertGreaterEqual(record.duration_ms, 0)
         self.assertGreater(record.prompt_chars, len(private_prompt))
-        self.assertEqual(record.output_chars, len(private_output))
+        self.assertEqual(record.output_chars, len("private-checkpoint-content-789 (source:m-0)"))
         self.assertNotIn(private_prompt, record.getMessage())
         self.assertNotIn(private_output, record.getMessage())
 
