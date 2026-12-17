@@ -108,6 +108,28 @@ class ContextBuilderTests(unittest.TestCase):
             {"old-1", "old-2"},
         )
 
+    def test_checkpoint_omission_is_explicit_when_it_cannot_fit(self):
+        messages = (
+            message(1, "old", "user", "old context"),
+            message(2, "current", "user", "now"),
+        )
+        checkpoint = Checkpoint(
+            checkpoint_id="large-cp",
+            covered_range=MessageRange("conversation-1", 1, 1),
+            content="this checkpoint is intentionally too large",
+            format_version=1,
+            created_at=datetime.now(timezone.utc),
+            validated=True,
+        )
+        budget = len("user: now\\n")
+        result = build_context(
+            self.request(messages, "current", budget, checkpoint=checkpoint),
+            self.counter,
+        )
+
+        self.assertIsNone(result.checkpoint)
+        self.assertEqual(result.excluded[0].reason, "checkpoint_omitted_to_fit_budget")
+
     def test_current_message_is_never_truncated_or_removed(self):
         current = message(1, "current", "user", "a very long current message")
         result = build_context(
