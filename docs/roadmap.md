@@ -79,6 +79,8 @@ Este roadmap convierte en decisiones de ingeniería los aprendizajes que extraji
 - Ante error permanente, detener la operación sin bloquear la conversación.
 - No repetir indefinidamente el mismo prompt fallido.
 - Registrar tokens, latencia, tamaño del rango y resultado, nunca contenido privado.
+- Validar determinísticamente contenido y referencias de procedencia antes de considerar una propuesta apta para revisión o persistencia.
+- Tratar esta validación como filtro de integridad, no como prueba de fidelidad semántica; añadir revisión asistida por modelo solo después de definir casos de evaluación que la justifiquen.
 
 **Aprendizajes:** Hermes aporta límites, reintentos acotados y prevención de ciclos fallidos. OpenHands aporta detección de estancamiento y control de presupuesto. OpenJarvis recuerda elegir una técnica proporcional a la complejidad.
 
@@ -158,6 +160,6 @@ No implementaremos todas las fases a la vez:
 - Fase 0: contratos neutrales y puertos mínimos implementados.
 - Fase 1: completada y verificada en Debian (`greed`): 17 pruebas unitarias superadas, instalación editable correcta y compilación correcta.
 - Fase 2: planificador, validador, coordinador y adaptador PostgreSQL transaccional implementados. El adaptador usa bloqueo de fila y compare-and-set, conserva checkpoints anteriores y actualiza la cabeza dentro de una transacción. 43 pruebas superadas en Debian, incluida la integración real contra PostgreSQL: concurrencia inicial, compare-and-set y avance secuencial verificados.
-- Fase 3: constructor de prompts y adaptador Ollama implementados. El adaptador usa HTTP estándar, límites configurables de entrada/salida/tiempo y reintentos acotados solo para fallos transitorios; no persiste ni valida semánticamente el resultado. Pendientes pruebas en Debian y una generación controlada contra Ollama.
+- Fase 3: constructor de prompts, adaptador Ollama y filtro determinista de integridad del contenido implementados. El filtro valida contenido no vacío, cobertura exacta del lote y referencias explícitas a mensajes/secuencias; no pretende demostrar fidelidad semántica. 62 pruebas y compilación pendientes de ejecución en Debian. La revisión semántica asistida por modelo sigue pendiente de evaluación.
 - Fases 4–6: pendientes.
 - Integración con el repositorio principal Alice: aplazada expresamente.
