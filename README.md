@@ -92,4 +92,4 @@ El motor estará listo para integrarse cuando pueda demostrar que:
 
 ## Estado
 
-Fase 0: contratos y puertos mínimos implementados. Fase 1: primer constructor determinista de contexto y pruebas unitarias añadidos. Aún falta ejecutar la suite y ampliar la validación. No hay conexión a servicios externos ni integración con Alice.
+Fase 0: contratos y puertos mínimos implementados. Fase 1: selección determinista de turnos, poda segura de trazas, fallback de checkpoint y 16 pruebas unitarias añadidas. La suite aún debe ejecutarse en el servidor Debian. No hay conexión a servicios externos ni integración con Alice.
