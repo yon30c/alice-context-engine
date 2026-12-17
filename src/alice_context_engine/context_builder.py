@@ -217,6 +217,25 @@ def build_context(
                 )
             )
 
+    # If tool pruning is insufficient, omit complete older conversation units.
+    # Preserve the first user contribution and the unit containing the current
+    # message. Units remain indivisible, including linked tool traces.
+    first_user = next((item for item in messages if item.role == "user"), None)
+    protected_ids = {current.message_id}
+    if first_user is not None:
+        protected_ids.add(first_user.message_id)
+    protected_units = {
+        id(unit) for unit in units
+        if any(item.message_id in protected_ids for item in unit.messages)
+    }
+    for unit in units:
+        if total_cost() <= available:
+            break
+        if unit in selected_units and id(unit) not in protected_units:
+            selected_units.remove(unit)
+            for message in unit.messages:
+                excluded.append(ExcludedMessage(message.message_id, message.sequence, "older_turn_omitted_to_fit_budget"))
+
     # Retrieved history is optional material supplied by the caller. Drop the
     # oldest retrieved fragments first, with an explicit reason, if necessary.
     for message in recovered:
