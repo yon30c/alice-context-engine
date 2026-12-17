@@ -35,9 +35,9 @@ def _render_structured_checkpoint(
             "invalid_output", "checkpoint JSON must contain only a claims array", attempts=1
         )
     claims = payload["claims"]
-    if not isinstance(claims, list):
+    if not isinstance(claims, list) or not claims:
         raise OllamaGenerationError(
-            "invalid_output", "checkpoint claims must be an array", attempts=1
+            "invalid_output", "checkpoint claims must be a non-empty array", attempts=1
         )
 
     valid_ids = {message.message_id for message in source_messages}
@@ -64,7 +64,7 @@ def _render_structured_checkpoint(
         citations = " ".join(f"(source:{source})" for source in sources)
         rendered.append(f"{text.strip()} {citations}".rstrip())
 
-    return "\\n".join(rendered)
+    return "\n".join(rendered)
 
 
 class OllamaGenerationError(RuntimeError):
